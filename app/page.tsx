@@ -11,7 +11,7 @@ import { getUnreadNotificationCount } from "@/lib/notifications/get-notification
 import { publicPageMetadata } from "@/lib/seo/metadata";
 
 export const metadata = publicPageMetadata({
-  title: "美容師のタイプ診断・サロンとの相性｜Beauty Reach",
+  title: "無料美容師タイプ診断・自己分析・転職ならBeauty Reach",
   description: "30問の診断で、美容師としてのタイプがわかります。会員登録して結果を保存すると、診断結果を、相性の合うサロン探しに活かせます。",
   path: "/",
 });
@@ -234,7 +234,7 @@ export default async function Home() {
                   style={{ backgroundColor: "#8B5E34" }}
                 >
                   <Sparkles size={17} />
-                  30問であなたのタイプを診断する
+                  無料で美容師タイプ診断をする
                   <ArrowRight size={17} />
                 </Link>
               )}

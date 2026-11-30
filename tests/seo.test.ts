@@ -87,7 +87,7 @@ test("トップ・診断の説明文: 診断で分かることを初見の人に
   const diag = read("app/stylist/diagnosis/page.tsx");
   const pick = (src: string, key: "title" | "description") => (src.match(new RegExp(`${key}: "([^"]+)"`)) ?? [])[1] ?? "";
   // トップの検索向けタイトルに、対象とサービス内容を明記する
-  assert.equal(pick(home, "title"), "美容師のタイプ診断・サロンとの相性｜Beauty Reach");
+  assert.equal(pick(home, "title"), "無料美容師タイプ診断・自己分析・転職ならBeauty Reach");
   for (const src of [home, diag]) {
     const d = pick(src, "description");
     assert.ok(d.length <= 120, `説明文の長さ ${d.length}`);

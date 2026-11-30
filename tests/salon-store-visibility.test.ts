@@ -133,6 +133,6 @@ test("ホーム: サロンでログイン中は「30問」の診断カード・C
   const src = readFileSync("app/page.tsx", "utf8");
   assert.match(src, /view !== "stylist" && view !== "salon" && view !== "admin" && \(/); // 30問CTA（運営管理者も非表示）
   assert.equal((src.match(/view !== "salon" && view !== "admin" && \(/g) ?? []).length >= 2, true); // 説明文・3アイコン列（CTAは上の行）
-  assert.match(src, /30問であなたのタイプを診断する/); // 診断機能そのもの・美容師側の表示は残る
+  assert.match(src, /無料で美容師タイプ診断をする/); // 診断機能そのもの・美容師側の表示は残る（ボタン文言のみ変更）
   assert.match(src, /showStylistCard = view === "guest" \|\| view === "stylist"/);
 });

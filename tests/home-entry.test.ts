@@ -49,7 +49,7 @@ test("管理者専用ログイン画面: サロン名・店舗の入力なし、
 test("トップ: 「あなたのタイプ」見出し・30問診断の導線を維持し、サロン入口は小さく、管理者入口は文字リンク", () => {
   const h = strip(src("app/page.tsx"));
   assert.match(h, />あなたのタイプ<\/h2>/); assert.doesNotMatch(h, />美容師の方<\/h2>/);
-  assert.match(h, /30問で[\s\S]{0,12}診断する/); assert.match(h, /href="\/stylist\/login"/);
+  assert.match(h, /無料で美容師タイプ診断をする/); assert.match(h, /href="\/stylist\/diagnosis"/); assert.match(h, /あなたの才能が、[\s\S]{0,40}未来を変える。/); assert.match(h, /href="\/stylist\/login"/);
   assert.match(h, />\s*サロンの方のログインはこちら\s*</); assert.doesNotMatch(h, /美容師としてログイン|サロンとしてログイン/); assert.match(h, /href="\/salon\/login"/);
   assert.match(h, /href="\/signup\/salon"[\s\S]{0,120}新規登録（受付）/);   // 新規受付は別の導線
   assert.match(h, /href="\/admin\/login"[\s\S]{0,120}管理者の方はこちら/);
