@@ -12,6 +12,8 @@ import { BaselineSummary } from "@/components/contracts/baseline-summary";
 import { InvoiceSummary } from "@/components/billing/invoice-summary";
 import { nameChangeControlEnabled, storeListingControlEnabled } from "@/lib/billing/hire-flags";
 import { loadAdminHistory } from "@/lib/names/load";
+import { loadBillingNameStatus } from "@/lib/names/billing";
+import { BillingNamePanel } from "@/components/admin/billing-name-panel";
 import { targetLabel } from "@/lib/names/names";
 import { DirectRenameForm } from "@/components/admin/direct-rename-form";
 
@@ -51,6 +53,7 @@ export default async function AdminCompanyDetailPage({ params }: Props) {
   // 名称の変更（0126・フラグ）。責任者のみ直接変更できる（このページは責任者のみ）。履歴は運営側の詳細（変更者・申請者のメール）。
   const nameControl = nameChangeControlEnabled();
   const nameHistory = nameControl ? await loadAdminHistory(supabase, organizationId) : null;
+  const billingName = nameControl ? await loadBillingNameStatus(supabase, organizationId) : null;
   const storeNames = stores === null ? [] : stores.map((s) => ({ id: s.store_id, store_name: s.store_name }));
   const orgRow = { name: org.organization_name };
 
@@ -85,6 +88,7 @@ export default async function AdminCompanyDetailPage({ params }: Props) {
               <ul className="mt-2 space-y-2">{storeNames.map((s) => <li key={s.id}><DirectRenameForm targetType="store" organizationId={organizationId} storeId={s.id} currentName={s.store_name} /></li>)}</ul></details>
           )}
           <h3 className="mt-4 text-[13px] font-semibold">名称の変更履歴</h3>
+          {billingName?.ok === true && <div className="mt-2"><BillingNamePanel status={billingName.data} /></div>}
           {nameHistory === null || !nameHistory.ok ? <p className="mt-1 text-[12px] text-sub">履歴を取得できませんでした。</p> : nameHistory.data.length === 0 ? <p className="mt-1 text-[12px] text-sub">変更履歴はまだありません。</p> : (
             <ul className="mt-1 space-y-1 text-[12px]">{nameHistory.data.map((h) => <li key={h.id} className="rounded-xl border border-line bg-surface p-2">{formatDateTime(h.changed_at)}　{targetLabel(h.target_type)}: {h.old_name} → <b>{h.new_name}</b>　{h.source === "direct" ? "直接変更" : "申請の承認"}／変更者 {h.changed_by_email ?? "—"}{h.requested_by_email ? `／申請者 ${h.requested_by_email}` : ""}／理由: {h.reason}</li>)}</ul>
           )}

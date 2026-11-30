@@ -42,7 +42,7 @@ export default async function CompanyBillingProfilePage() {
       <p className="eyebrow mb-2 mt-5">請求先の設定</p>
       <h1 className="font-serif text-2xl font-bold text-ink">請求書の宛名・住所</h1>
       <p className="mt-3 text-[13px] leading-relaxed text-charcoal">
-        請求書PDFの宛名になる情報です。正式名称・郵便番号・住所が登録されていないと、請求書PDFを発行できません。
+        請求書PDFの宛名になる情報です。正式名称・郵便番号・住所が登録されていないと、請求書PDFを発行できません。請求先は店舗ごとではなく、会社（法人）ごとに1つです。店舗名は請求書の取引明細にだけ記載されます。
         すでに発行された請求書は、発行時点の内容のままで変わりません。
       </p>
 
