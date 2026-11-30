@@ -202,9 +202,19 @@ export default async function Home() {
                   は、PCで表示している文言「あなたに合うサロンが分かります。」
                   とは異なる言い回しです。ご指示を文字どおり実装しています。 */}
               {view !== "salon" && view !== "admin" && (<>
-              <p className="mt-3 text-[14px] leading-[1.8] text-charcoal lg:mt-1.5 lg:max-w-[78%] lg:text-[13px] lg:leading-[1.55]">
-                30問の美容師タイプ診断で、自分の強みや市場価値の目安、相性の良いサロンの特徴を発見。転職を考えている方も、今の職場で活躍したい方も、自分らしい働き方を見つけるきっかけに。
-              </p>
+              {/* メイン説明文: 意味のまとまり（句読点まで）ごとに折り返す。スマホはまとまりごとに1行、PCは広めの幅で、まとまりの途中では改行しない。文章は変更していない。 */}
+              <div className="mt-3 space-y-2 text-[14px] leading-[1.8] text-charcoal lg:mt-1.5 lg:max-w-[78%] lg:space-y-1 lg:text-[13px] lg:leading-[1.55]" data-testid="hero-lead">
+                <p>
+                  <span className="block lg:inline-block">30問の美容師タイプ診断で、</span>
+                  <span className="block lg:inline-block">自分の強みや市場価値の目安、</span>
+                  <span className="block lg:inline-block">相性の良いサロンの特徴を発見。</span>
+                </p>
+                <p>
+                  <span className="block lg:inline-block">転職を考えている方も、</span>
+                  <span className="block lg:inline-block">今の職場で活躍したい方も、</span>
+                  <span className="block lg:inline-block">自分らしい働き方を見つけるきっかけに。</span>
+                </p>
+              </div>
               </>)}
 
               {/* Heroキャラクター。

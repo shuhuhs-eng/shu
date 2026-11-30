@@ -133,7 +133,8 @@ test("ホーム: 運営管理者でも、30問診断の案内（説明文・ボ�
 
 test("トップの文言（2026-11-30 指示）: 説明文・3つの特徴・8タイプ説明・H2と紹介文。H1・診断ボタン・リンク先は維持。説明の重複なし", () => {
   const h = strip(src("app/page.tsx")).replace(/\s+/g, "");
-  const has = (t: string) => h.includes(t.replace(/\s+/g, ""));
+  const text = h.replace(/<[^>]*>/g, "");   // 表示される文章（タグ・改行の位置に依存しない）
+  const has = (t: string) => text.includes(t.replace(/\s+/g, ""));
   assert.ok(has("30問の美容師タイプ診断で、自分の強みや市場価値の目安、相性の良いサロンの特徴を発見。転職を考えている方も、今の職場で活躍したい方も、自分らしい働き方を見つけるきっかけに。"));
   assert.ok(has("美容師としての強みや") && has("市場価値の目安が"));
   assert.ok(has("美容師としての強みや働き方の傾向を知るための8タイプ診断。自分の特徴を理解し、これからのキャリアやサロン選びに役立てられます。"));
@@ -144,4 +145,14 @@ test("トップの文言（2026-11-30 指示）: 説明文・3つの特徴・8�
   assert.equal(h.split("美容師としての強みや働き方の傾向を知るための8タイプ診断").length - 1, 1);
   assert.match(src("app/page.tsx"), /あなたの才能が、/); assert.ok(has("無料で美容師タイプ診断をする")); assert.match(src("app/page.tsx"), /href="\/stylist\/diagnosis"/);
   assert.match(src("app/page.tsx"), /title: "無料美容師タイプ診断・自己分析・転職ならBeauty Reach"/);
+});
+
+test("メイン説明文の折り返し: 意味のまとまり（句読点まで）ごとに分け、まとまりの途中では改行しない。文章は不変", () => {
+  const h = src("app/page.tsx");
+  const lead = h.slice(h.lastIndexOf("<div", h.indexOf('data-testid="hero-lead"')), h.indexOf("</div>", h.indexOf('data-testid="hero-lead"')));
+  const chunks = [...lead.matchAll(/<span className="block lg:inline-block">([^<]+)<\/span>/g)].map((m) => m[1]);
+  assert.deepEqual(chunks, ["30問の美容師タイプ診断で、", "自分の強みや市場価値の目安、", "相性の良いサロンの特徴を発見。", "転職を考えている方も、", "今の職場で活躍したい方も、", "自分らしい働き方を見つけるきっかけに。"]);
+  assert.equal(chunks.join(""), "30問の美容師タイプ診断で、自分の強みや市場価値の目安、相性の良いサロンの特徴を発見。転職を考えている方も、今の職場で活躍したい方も、自分らしい働き方を見つけるきっかけに。");
+  assert.equal((lead.match(/<p>/g) ?? []).length, 2);   // 「発見。」で段落を分ける
+  assert.match(lead, /lg:max-w-\[78%\]/);
 });
