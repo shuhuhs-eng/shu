@@ -5,4 +5,5 @@ export const STAFF_MENU = [
   { href: "/admin/messages", label: "連絡", lead: "既存のやり取りの確認・返信・状態の変更" },
   { href: "/admin/interviews", label: "面接・進捗", lead: "面接の予定と進捗の確認（読み取りのみ）" },
   { href: "/admin/culture-readiness", label: "診断の状況", lead: "店舗の診断の状況の確認（読み取りのみ）" },
+  { href: "/admin/manual", label: "運営マニュアル", lead: "運営の手順書（読み取りのみ）" },
 ] as const;

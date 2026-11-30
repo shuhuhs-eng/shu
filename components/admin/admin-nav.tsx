@@ -6,6 +6,7 @@ const ITEMS = [
   // 一般向けサイトのホーム（エラー画面の「管理画面へ戻る」→/admin とは行き先を分けている）。スマホでも先頭で見えるよう最初に置く。
   { href: "/", label: "HOME" },
   { href: "/admin", label: "運営TOP" },
+  { href: "/admin/manual", label: "運営マニュアル" },
   { href: "/admin/salons", label: "会社・店舗" },
   { href: "/admin/stylists", label: "美容師" },
   { href: "/admin/messages", label: "連絡" },

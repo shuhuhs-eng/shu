@@ -105,6 +105,7 @@ export default async function AdminDashboardPage() {
           <Link href="/admin/interests" className="underline">直接希望（見学・体験入店） ›</Link>
           <Link href="/admin/visit-requests" className="underline">見学・体験入店の受付 ›</Link>
           <Link href="/admin/culture-readiness" className="underline">サロンらしさ診断の状況 ›</Link>
+          <Link href="/admin/manual" className="underline">運営マニュアル ›</Link>
         </p>
       </section>
 
