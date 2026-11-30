@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { cancelIssuance, issueSalonAccount, resendSetPassword, type IssueDeps } from "../lib/admin/salon-issue";
 
@@ -14,7 +15,7 @@ function fake(opts: { beginStatus?: string; attachError?: string; beginError?: s
       if (n === "admin_salon_issue_cancel") return { data: opts.cancelData ?? { status: "cancelled", auth_user_id: "u-1", repeated: false }, error: null };
       throw new Error("unexpected " + n + JSON.stringify(a));
     },
-    auth: { createUser: async (e, m, a) => { calls.push("create:" + e + ":" + m.role); if (a.salon_issue_request_id !== m.issue_request_id) throw new Error("app_metadata mismatch"); return { id: "u-1" }; }, deleteUser: async (id) => { calls.push("delete:" + id); }, isUnused: async () => opts.unused ?? true },
+    auth: { createUser: async (e, m, a) => { calls.push("create:" + e + ":" + m.role); if (a.salon_issue_request_id !== m.issue_request_id) throw new Error("app_metadata mismatch"); return { id: "u-1" }; }, deleteUser: async (id) => { calls.push("delete:" + id); }, isUnused: async () => opts.unused ?? true, findByEmail: async () => null },
     mailer: { sendSetPassword: async (e) => { calls.push("mail:" + e); if (opts.mailFail) throw new Error("x"); } },
   };
   return { d, calls };
@@ -54,4 +55,124 @@ test("取消: 理由が必須。未使用のアカウントだけ削除し、使
   assert.equal((await cancelIssuance(fake().d, { requestId: RID, reason: "" })).ok, false);
   const a = fake({ unused: true }); assert.equal((await cancelIssuance(a.d, { requestId: RID, reason: "入力ミス" })).ok, true); assert.ok(a.calls.includes("delete:u-1"));
   const b = fake({ unused: false }); const r = await cancelIssuance(b.d, { requestId: RID, reason: "入力ミス" }); assert.ok(!b.calls.some((c) => c.startsWith("delete:"))); assert.match(r.message, /削除していません/);
+});
+
+// ---- 再調査（入力訂正・途中失敗の再開・メールのみ再試行・CAPTCHA/制限の日本語表示） ----
+import { classifyMailError, CreateUserError, MailError, mailFailureMessage, resumeIssuance } from "../lib/admin/salon-issue";
+const RID2 = "22222222-2222-4222-8222-222222222222";
+type Row = { request_id: string; email: string; display_name: string; plan_code: string; status: string };
+/** 状態を持つ偽のDB・認証（実際の流れに近い）。 */
+function world(init: { rows?: Row[]; users?: { id: string; email: string; requestId: string | null }[]; mail?: (email: string, token?: string) => void; createFail?: "exists" | "other" } = {}) {
+  const rows: Row[] = init.rows ?? []; const users = init.users ?? []; const log: string[] = []; let seq = 0;
+  const d: IssueDeps = {
+    rpc: async (n, a) => {
+      log.push("rpc:" + n);
+      if (n === "admin_salon_issue_begin") {
+        const ex = rows.find((r) => r.request_id === a.p_request_id);
+        if (ex) return { data: { status: ex.status }, error: null };
+        if (rows.some((r) => r.email === a.p_email && (r.status === "pending" || r.status === "issued"))) return { data: null, error: { message: "an open issuance already exists for this email" } };
+        if (users.some((u) => u.email === a.p_email && !rows.some((r) => r.email === a.p_email && r.status === "pending"))) return { data: null, error: { message: "an account already exists for this email" } };
+        rows.push({ request_id: String(a.p_request_id), email: String(a.p_email), display_name: String(a.p_display_name), plan_code: String(a.p_plan), status: "pending" }); return { data: { status: "pending" }, error: null };
+      }
+      if (n === "admin_salon_issue_attach") { const r = rows.find((x) => x.request_id === a.p_request_id); if (!r) return { data: null, error: { message: "issuance not found" } }; r.status = "issued"; return { data: { status: "issued" }, error: null }; }
+      if (n === "admin_salon_issuances_list") return { data: rows, error: null };
+      if (n === "admin_salon_issue_cancel") { const r = rows.find((x) => x.request_id === a.p_request_id); if (!r) return { data: null, error: { message: "issuance not found" } }; r.status = "cancelled"; return { data: { status: "cancelled", auth_user_id: users.find((u) => u.email === r.email)?.id ?? null, repeated: false }, error: null }; }
+      throw new Error("unexpected " + n);
+    },
+    auth: {
+      createUser: async (e, m, ap) => { log.push("create:" + e); if (init.createFail === "other") throw new CreateUserError("other"); if (init.createFail === "exists" || users.some((u) => u.email === e)) throw new CreateUserError("exists", "email_exists"); const u = { id: "u" + ++seq, email: e, requestId: String(ap.salon_issue_request_id) }; users.push(u); return { id: u.id }; },
+      deleteUser: async (id) => { log.push("delete:" + id); const i = users.findIndex((u) => u.id === id); if (i >= 0) users.splice(i, 1); },
+      isUnused: async () => true,
+      findByEmail: async (e) => { const u = users.find((x) => x.email === e); return u ? { id: u.id, requestId: u.requestId } : null; },
+    },
+    mailer: { sendSetPassword: async (e, t) => { log.push("mail:" + e + ":" + (t ?? "-")); init.mail?.(e, t); } },
+  };
+  return { d, rows, users, log };
+}
+const base = { requestId: RID, email: "owner@example.com", displayName: "サロンA", plan: "campaign", captchaToken: "tok" };
+
+test("正常発行: Turnstileのトークンをメール送信に渡す（本番のAuth CAPTCHA対策）", async () => {
+  const w = world(); const r = await issueSalonAccount(w.d, base);
+  assert.equal(r.ok, true); assert.ok(w.log.includes("mail:owner@example.com:tok")); assert.equal(w.rows[0].status, "issued"); assert.equal(w.users.length, 1);
+});
+test("メールだけ失敗（CAPTCHA）→ アカウントは作り直さず、同じ内容の再実行でメールだけ送る", async () => {
+  let fail = true; const w = world({ mail: () => { if (fail) throw new MailError(classifyMailError({ code: "captcha_failed", status: 400, message: "captcha verification process failed" })); } });
+  const a = await issueSalonAccount(w.d, base);
+  assert.equal(a.ok, false); assert.match(a.message, /CAPTCHA/); assert.match(a.message, /再作成は不要/); assert.equal(w.users.length, 1);
+  fail = false; w.log.length = 0;
+  const b = await issueSalonAccount(w.d, { ...base, captchaToken: "tok2" });
+  assert.equal(b.ok, true); assert.ok(!w.log.some((l) => l.startsWith("create:"))); assert.ok(w.log.includes("mail:owner@example.com:tok2")); assert.equal(w.users.length, 1);
+});
+test("メール送信の制限: 原因と再試行できる時間を日本語で示す", () => {
+  const c = classifyMailError({ status: 429, code: "over_email_send_rate_limit", message: "email rate limit exceeded" });
+  assert.equal(c.kind, "rate_limit"); assert.match(mailFailureMessage(c), /1時間/);
+  const d = classifyMailError({ status: 429, message: "For security purposes, you can only request this after 42 seconds." });
+  assert.equal(d.kind, "cooldown"); assert.equal(d.retryAfterSec, 42); assert.match(mailFailureMessage(d), /42秒/);
+  assert.equal(classifyMailError({ status: 500, message: "Error sending recovery email" }).kind, "smtp");
+  assert.equal(classifyMailError({ code: "email_address_invalid", message: "x" }).kind, "invalid");
+});
+test("メール失敗時の結果に再試行までの秒数が入る（画面が待ち時間を表示できる）", async () => {
+  const w = world({ mail: () => { throw new MailError(classifyMailError({ status: 429, message: "you can only request this after 30 seconds" })); } });
+  const r = await issueSalonAccount(w.d, base); assert.equal(r.retryAfterSec, 30); assert.match(r.message, /30秒/);
+});
+test("入力訂正（メールの打ち間違い）: 訂正前の発行を取り消し、誤ったアドレスのアカウントを残さない", async () => {
+  const w = world({ mail: (e) => { if (e === "typo@example.com") throw new MailError(classifyMailError({ status: 500, message: "Error sending recovery email" })); } });
+  const a = await issueSalonAccount(w.d, { ...base, email: "typo@example.com" }); assert.equal(a.ok, false);
+  const b = await issueSalonAccount(w.d, { ...base, requestId: RID2, email: "owner@example.com", supersedes: RID });
+  assert.equal(b.ok, true); assert.equal(b.superseded, true);
+  assert.equal(w.rows.find((r) => r.request_id === RID)?.status, "cancelled"); assert.ok(w.log.includes("delete:u1"));
+  assert.deepEqual(w.users.map((u) => u.email), ["owner@example.com"]);
+});
+test("入力訂正（サロン名・区分）: 同じメールの未完了の発行があっても自動で作り直せる（サイト上の行き止まりにならない）", async () => {
+  const w = world({ mail: () => { throw new MailError(classifyMailError({ status: 500, message: "smtp" })); } });
+  await issueSalonAccount(w.d, base);
+  const w2mail = w.d.mailer; w.d.mailer = { sendSetPassword: async () => {} };
+  const r = await issueSalonAccount(w.d, { ...base, requestId: RID2, displayName: "サロンB", plan: "standard" });
+  assert.equal(r.ok, true); assert.equal(r.superseded, true); assert.equal(w.rows.filter((x) => x.status === "issued").length, 1); assert.equal(w.rows.find((x) => x.status === "issued")?.display_name, "サロンB"); void w2mail;
+});
+test("同じ内容の別ID（画面の再読み込み後など）: 既存の手続きを引き継ぎ、二重に作らない", async () => {
+  const w = world({ mail: () => { throw new Error("x"); } }); await issueSalonAccount(w.d, base);
+  w.d.mailer = { sendSetPassword: async () => {} };
+  const r = await issueSalonAccount(w.d, { ...base, requestId: RID2 });
+  assert.equal(r.ok, true); assert.equal(r.requestId, RID); assert.equal(w.rows.length, 1); assert.equal(w.users.length, 1); assert.equal(r.superseded, false);
+});
+test("途中で止まった（アカウントは作成済み・記録前）: 同じ発行の印があるアカウントだけ引き継いで続きを完了する", async () => {
+  const w = world({ rows: [{ request_id: RID, email: "owner@example.com", display_name: "サロンA", plan_code: "campaign", status: "pending" }], users: [{ id: "orph", email: "owner@example.com", requestId: RID }] });
+  const r = await issueSalonAccount(w.d, base);
+  assert.equal(r.ok, true); assert.equal(w.rows[0].status, "issued"); assert.equal(w.users.length, 1); assert.ok(!w.log.some((l) => l.startsWith("delete:")));
+});
+test("途中で止まったように見えても、他人の既存アカウント（印なし・別の印）は引き継がない・削除しない", async () => {
+  for (const requestId of [null, RID2]) {
+    const w = world({ rows: [{ request_id: RID, email: "owner@example.com", display_name: "サロンA", plan_code: "campaign", status: "pending" }], users: [{ id: "real", email: "owner@example.com", requestId }] });
+    const r = await issueSalonAccount(w.d, base);
+    assert.equal(r.ok, false); assert.match(r.message, /既にあります/); assert.equal(w.rows[0].status, "pending"); assert.ok(!w.log.some((l) => l.startsWith("delete:") || l.startsWith("mail:")));
+  }
+});
+test("アカウント作成が失敗しても記録は残り、続きから再開できる（resumeIssuance）", async () => {
+  const w = world({ createFail: "other" }); const a = await issueSalonAccount(w.d, base);
+  assert.equal(a.ok, false); assert.match(a.message, /続きから再開/); assert.equal(w.rows[0].status, "pending");
+  const w2 = world({ rows: w.rows }); const r = await resumeIssuance(w2.d, RID, "t");
+  assert.equal(r.ok, true); assert.equal(w2.rows[0].status, "issued"); assert.equal(w2.users.length, 1);
+});
+test("連続発行: 別のメールを続けて発行でき、同じ内容の再押しは二重にならない", async () => {
+  const w = world();
+  const x = await issueSalonAccount(w.d, base); const y = await issueSalonAccount(w.d, { ...base, requestId: RID2, email: "b@example.com", displayName: "サロンB" });
+  const x2 = await issueSalonAccount(w.d, base);   // 同じIDの再押し
+  assert.ok(x.ok && y.ok && x2.ok); assert.equal(w.users.length, 2); assert.equal(w.rows.length, 2);
+});
+test("再送: メールだけを送る（アカウント作成・取消はしない）。トークンを渡す", async () => {
+  const w = world({ rows: [{ request_id: RID, email: "owner@example.com", display_name: "A", plan_code: "campaign", status: "issued" }] });
+  const r = await resendSetPassword(w.d, RID, "t3"); assert.equal(r.ok, true); assert.deepEqual(w.log, ["rpc:admin_salon_issuances_list", "mail:owner@example.com:t3"]);
+});
+test("再送の失敗: 日本語の原因と待ち時間", async () => {
+  const w = world({ rows: [{ request_id: RID, email: "owner@example.com", display_name: "A", plan_code: "campaign", status: "issued" }], mail: () => { throw new MailError(classifyMailError({ status: 429, code: "over_email_send_rate_limit", message: "rate" })); } });
+  const r = await resendSetPassword(w.d, RID, "t"); assert.equal(r.ok, false); assert.match(r.message, /上限/); assert.equal(r.retryAfterSec, 3600);
+});
+test("セキュリティ: メールアドレス・トークンをログに出さない／アクションはCAPTCHA無しを何も始める前に拒否する", () => {
+  const act = readFileSync(new URL("../lib/admin/salon-issue-actions.ts", import.meta.url), "utf8");
+  assert.match(act, /isBotProtectionBypassed/); assert.match(act, /captchaToken/); assert.match(act, /const c = captchaOf\(input\.captchaToken\); if \(!c\.ok\) return NO_CAPTCHA;/);
+  const lib = readFileSync(new URL("../lib/admin/salon-issue.ts", import.meta.url), "utf8");
+  for (const m of lib.matchAll(/console\.error\([^)]*\)/g)) assert.doesNotMatch(m[0], /email|token|captchaToken/i);
+  const form = readFileSync(new URL("../components/admin/salon-issue-form.tsx", import.meta.url), "utf8");
+  assert.match(form, /TurnstileWidget/); assert.match(form, /busy\.current/);
 });

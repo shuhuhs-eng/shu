@@ -11,16 +11,55 @@ import { isRegistrationPlan, REGISTRATION_PLANS } from "@/lib/billing/scout-cred
 export type RpcFn = (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message?: string } | null }>;
 export type IssueDeps = {
   rpc: RpcFn;
-  auth: { createUser(email: string, meta: Record<string, unknown>, appMeta: Record<string, unknown>): Promise<{ id: string }>; deleteUser(id: string): Promise<void>; isUnused(id: string): Promise<boolean> };
-  mailer: { sendSetPassword(email: string): Promise<void> };
+  auth: {
+    createUser(email: string, meta: Record<string, unknown>, appMeta: Record<string, unknown>): Promise<{ id: string }>; deleteUser(id: string): Promise<void>; isUnused(id: string): Promise<boolean>;
+    /** メールアドレスで既存の認証アカウントを探す（作成の途中で止まった場合の引き継ぎ用）。発行の印（app_metadata）も返す。 */
+    findByEmail(email: string): Promise<{ id: string; requestId: string | null } | null>;
+  };
+  mailer: { sendSetPassword(email: string, captchaToken?: string): Promise<void> };
 };
-export type IssueResult = { ok: boolean; message: string; settled?: boolean };
+/** requestId: 実際に使った発行の記録ID（入力訂正で引き継いだ場合は元のID）。superseded: 訂正前の発行の取消が済んだ。retryAfterSec: 再試行できるまでの目安（秒）。 */
+export type IssueResult = { ok: boolean; message: string; settled?: boolean; requestId?: string; superseded?: boolean; retryAfterSec?: number };
+
+/** アカウント作成の失敗の種類（メール重複は引き継ぎ判定に使う）。 */
+export class CreateUserError extends Error { constructor(readonly kind: "exists" | "rate_limit" | "other", readonly code: string | null = null) { super(`create_user_${kind}`); } }
+
+/** パスワード設定メールの送信失敗（Supabase Auth の応答を分類したもの。メールアドレス・トークンは含めない）。 */
+export type MailFailure = { kind: "captcha" | "rate_limit" | "cooldown" | "invalid" | "smtp" | "other"; code: string | null; status: number | null; retryAfterSec: number | null };
+export class MailError extends Error { constructor(readonly failure: MailFailure) { super(`mail_${failure.kind}`); } }
+export function classifyMailError(e: { code?: string | null; status?: number | null; message?: string | null }): MailFailure {
+  const code = e.code ?? null, status = e.status ?? null, msg = e.message ?? "";
+  const m = /after\s+(\d+)\s+seconds?/i.exec(msg);
+  const retryAfterSec = m ? Number(m[1]) : null;
+  const base = { code, status, retryAfterSec };
+  if (code === "captcha_failed" || /captcha/i.test(msg)) return { kind: "captcha", ...base };
+  if (code === "over_email_send_rate_limit" || /email rate limit/i.test(msg)) return { kind: "rate_limit", ...base, retryAfterSec: retryAfterSec ?? 3600 };
+  if (retryAfterSec !== null || /for security purposes/i.test(msg) || code === "over_request_rate_limit" || status === 429) return { kind: "cooldown", ...base, retryAfterSec: retryAfterSec ?? 60 };
+  if (code === "email_address_invalid" || code === "validation_failed" || /invalid.*email|email.*invalid/i.test(msg)) return { kind: "invalid", ...base };
+  if (/error sending|smtp|unexpected_failure/i.test(msg) || (status !== null && status >= 500)) return { kind: "smtp", ...base };
+  return { kind: "other", ...base };
+}
+const waitText = (sec: number) => (sec >= 3600 ? "約1時間後" : sec >= 120 ? `約${Math.ceil(sec / 60)}分後` : `約${Math.max(1, Math.ceil(sec))}秒後`);
+/** 画面に出す日本語の原因と、再試行できる時間。 */
+export function mailFailureMessage(f: MailFailure): string {
+  switch (f.kind) {
+    case "captcha": return "ロボットでないことの確認（CAPTCHA）が通らず、メールを送れませんでした。確認の表示が完了してから、もう一度お試しください（確認は1回ごとに使い切りです）。";
+    case "rate_limit": return `メール送信の上限（Supabaseの送信回数制限）に達しています。${waitText(f.retryAfterSec ?? 3600)}に再送できます。頻繁に発生する場合は、SupabaseのSMTP設定（独自SMTP）と送信上限を確認してください。`;
+    case "cooldown": return `同じ宛先への連続送信は制限されています。${waitText(f.retryAfterSec ?? 60)}にもう一度お試しください。`;
+    case "invalid": return "メールアドレスの形式が受け付けられませんでした。入力を訂正して、もう一度実行してください。";
+    case "smtp": return "メールサーバー（SMTP）への送信に失敗しました。数分おいて再送してください。続く場合は、SupabaseのSMTP設定を確認してください。";
+    default: return `メールを送れませんでした（原因を特定できません${f.code ? `：コード ${f.code}` : ""}）。時間をおいて再送してください。`;
+  }
+}
+const mailFailureOf = (e: unknown): MailFailure => (e instanceof MailError ? e.failure : { kind: "other", code: null, status: null, retryAfterSec: null });
 
 const schema = z.object({
   requestId: z.string().uuid(),
   email: z.string().trim().toLowerCase().email().max(254),
   displayName: z.string().trim().min(1).max(100),
   plan: z.string().refine(isRegistrationPlan),
+  captchaToken: z.string().max(2048).optional(),
+  supersedes: z.string().uuid().optional(),
 });
 const asObj = (d: unknown): Record<string, unknown> => (typeof d === "object" && d !== null && !Array.isArray(d) ? (d as Record<string, unknown>) : {});
 
@@ -32,49 +71,118 @@ export function issueErrorMessage(m: string | undefined): string {
   if (s.includes("responsible only") || s.includes("insufficient permission")) return "この操作は責任者のみ行えます。";
   if (s.includes("invalid email")) return "メールアドレスを正しく入力してください。";
   if (s.includes("already linked")) return "会社の登録が済んでいるため、取り消せません。";
+  if (s.includes("issuance not found")) return "対象の発行の記録が見つかりません。";
+  if (s.includes("invalid salon name")) return "サロン名は1〜100文字で入力してください。";
+  if (s.includes("issuance was cancelled")) return "この発行は取り消されています。新しく発行してください。";
+  if (s.includes("account does not match") || s.includes("different account")) return "作成済みのアカウントが発行の記録と一致しません。運営の技術担当に確認してください。";
   if (s.includes("unknown registration class")) return "登録区分が正しくありません。";
   return "処理を完了できませんでした。時間をおいて、もう一度お試しください。";
 }
 
-export async function issueSalonAccount(d: IssueDeps, raw: { requestId: unknown; email: unknown; displayName: unknown; plan: unknown }): Promise<IssueResult> {
+type Row = Record<string, unknown>;
+async function listRows(d: IssueDeps): Promise<{ rows: Row[] } | { error: string }> {
+  const l = await d.rpc("admin_salon_issuances_list", { p_limit: 200 });
+  if (l.error) return { error: issueErrorMessage(l.error.message) };
+  return { rows: (Array.isArray(l.data) ? l.data : []).map(asObj) };
+}
+const isOpen = (r: Row) => r.status === "pending" || r.status === "issued";
+/** 訂正前の発行を取り消す（未使用の認証アカウントがあれば削除）。対象が無い（まだ記録されていない）ときは何もしない。 */
+async function supersede(d: IssueDeps, oldId: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const r = await cancelIssuance(d, { requestId: oldId, reason: "入力の訂正のため、新しい内容で発行し直し" });
+  if (r.ok || /issuance not found|見つかりません/.test(r.message)) return { ok: true };
+  return { ok: false, message: `訂正前の発行を取り消せませんでした。${r.message}` };
+}
+
+export async function issueSalonAccount(d: IssueDeps, raw: { requestId: unknown; email: unknown; displayName: unknown; plan: unknown; captchaToken?: unknown; supersedes?: unknown }): Promise<IssueResult> {
   const p = schema.safeParse(raw);
   if (!p.success) return { ok: false, message: "メールアドレス・サロン名（100文字まで）・登録区分を正しく入力してください。" };
-  const { requestId, email, displayName, plan } = p.data;
+  const { email, displayName, plan, captchaToken, supersedes } = p.data;
+  let requestId = p.data.requestId;
   const label = REGISTRATION_PLANS[plan as keyof typeof REGISTRATION_PLANS].label;
+  let superseded = false;
   try {
-    const b = await d.rpc("admin_salon_issue_begin", { p_request_id: requestId, p_email: email, p_display_name: displayName, p_plan: plan });
-    if (b.error) return { ok: false, message: issueErrorMessage(b.error.message) };
-    const status = String(asObj(b.data).status ?? "");
-    if (status === "cancelled") return { ok: false, message: "この発行は取り消されています。新しく発行してください。", settled: true };
-    if (status === "linked") return { ok: true, message: "既に会社の登録まで完了しています。", settled: true };
-    let created: string | null = null;
-    if (status === "pending") {
-      const u = await d.auth.createUser(email, { role: "salon", display_name: displayName, issue_request_id: requestId }, { salon_issue_request_id: requestId });   // app_metadata は本人が書けない。DBのサロン登録ガード（0120）が照合する
-      created = u.id;
-      const a = await d.rpc("admin_salon_issue_attach", { p_request_id: requestId, p_auth_user_id: u.id });
-      if (a.error) {
-        // 記録できなかった未使用のアカウントだけを片付ける（誰にも通知していない）。片付けに失敗しても、次の再実行でDBの状態から続けられる。
-        try { await d.auth.deleteUser(u.id); } catch { /* 手動確認 */ }
-        return { ok: false, message: issueErrorMessage(a.error.message) };
+    // ① 入力の訂正: 直前の（未完了の）発行を先に取り消す。誤ったアドレスに作ったアカウントを残さない（誤送信の防止）。
+    if (supersedes && supersedes !== requestId) {
+      const x = await supersede(d, supersedes);
+      if (!x.ok) return { ok: false, message: x.message, requestId };
+      superseded = true;
+    }
+    // ② 発行の記録（同じIDなら続きから）
+    let b = await d.rpc("admin_salon_issue_begin", { p_request_id: requestId, p_email: email, p_display_name: displayName, p_plan: plan });
+    if (b.error && (b.error.message ?? "").includes("open issuance already exists")) {
+      // 同じメールの未完了の発行がある。内容が同じなら引き継ぎ、違う（訂正）なら取り消して新しい内容で作り直す。
+      const l = await listRows(d); if ("error" in l) return { ok: false, message: l.error, requestId };
+      const open = l.rows.find((r) => isOpen(r) && r.email === email);
+      if (open && typeof open.request_id === "string") {
+        if (open.display_name === displayName && open.plan_code === plan) requestId = open.request_id;
+        else { const x = await supersede(d, open.request_id); if (!x.ok) return { ok: false, message: x.message, requestId }; superseded = true; }
+        b = await d.rpc("admin_salon_issue_begin", { p_request_id: requestId, p_email: email, p_display_name: displayName, p_plan: plan });
       }
     }
-    try { await d.mailer.sendSetPassword(email); } catch { return { ok: false, settled: false, message: `アカウントは発行しましたが、パスワード設定のメールを送れませんでした。一覧の「メールを再送」からもう一度お試しください。（${label}）` }; }
-    return { ok: true, settled: true, message: `${label}として発行しました。${email} にパスワード設定のメールを送りました。登録料は本部が直接徴収します（この画面では決済しません）。${created ? "" : "（続きの手続きを完了しました）"}` };
+    if (b.error) return { ok: false, message: issueErrorMessage(b.error.message), requestId, superseded };
+    const status = String(asObj(b.data).status ?? "");
+    if (status === "cancelled") return { ok: false, message: "この発行は取り消されています。新しく発行してください。", settled: true, requestId, superseded };
+    if (status === "linked") return { ok: true, message: "既に会社の登録まで完了しています。", settled: true, requestId, superseded };
+    let created: string | null = null, resumed = false;
+    if (status === "pending") {
+      // ③ 認証アカウント。作成の途中で止まっていた（アカウントはあるが記録前）場合は、同じ発行の印があるものだけ引き継ぐ（再作成・重複はしない）。
+      let userId: string | null = null;
+      try {
+        userId = (await d.auth.createUser(email, { role: "salon", display_name: displayName, issue_request_id: requestId }, { salon_issue_request_id: requestId })).id;   // app_metadata は本人が書けない。DBのサロン登録ガード（0120）が照合する
+        created = userId;
+      } catch (e) {
+        if (!(e instanceof CreateUserError)) throw e;
+        if (e.kind === "rate_limit") return { ok: false, message: "アカウントの作成が混み合っています。1分ほどおいて、もう一度実行してください（記録は残っているので続きから再開できます）。", requestId, superseded, retryAfterSec: 60 };
+        if (e.kind !== "exists") return { ok: false, message: "認証アカウントを作成できませんでした。時間をおいて、もう一度実行してください（記録は残っているので続きから再開できます）。", requestId, superseded };
+        const found = await d.auth.findByEmail(email);
+        if (!found || found.requestId !== requestId) return { ok: false, message: "このメールアドレスのアカウントは既にあります（この発行で作ったものではありません）。発行できません。", requestId, superseded };
+        userId = found.id; resumed = true;
+      }
+      const a = await d.rpc("admin_salon_issue_attach", { p_request_id: requestId, p_auth_user_id: userId });
+      if (a.error) {
+        // 記録できなかった、今回作った未使用のアカウントだけを片付ける（誰にも通知していない）。引き継いだものは消さない。片付けに失敗しても、次の再実行でDBの状態から続けられる。
+        if (created) { try { await d.auth.deleteUser(created); } catch { /* 手動確認 */ } }
+        return { ok: false, message: issueErrorMessage(a.error.message), requestId, superseded };
+      }
+    }
+    // ④ メール。失敗してもアカウントは残す。再実行・再送はメールだけを送る（アカウントは作り直さない）。
+    try { await d.mailer.sendSetPassword(email, captchaToken); } catch (e) {
+      const f = mailFailureOf(e);
+      console.error("[salon-issue] mail failed", { kind: f.kind, code: f.code, status: f.status });
+      return { ok: false, settled: false, requestId, superseded, retryAfterSec: f.retryAfterSec ?? undefined, message: `アカウントは発行済みです（再作成は不要です）。ただし、パスワード設定のメールは送れていません。${mailFailureMessage(f)}（${label}）` };
+    }
+    return { ok: true, settled: true, requestId, superseded, message: `${label}として発行しました。${email} にパスワード設定のメールを送りました。登録料は本部が直接徴収します（この画面では決済しません）。${created && !resumed ? "" : "（続きの手続きを完了しました）"}` };
   } catch (e) {
-    return { ok: false, message: issueErrorMessage(e instanceof Error ? e.message : undefined) };
+    console.error("[salon-issue] failed", { name: e instanceof Error ? e.name : null });
+    return { ok: false, message: issueErrorMessage(e instanceof Error ? e.message : undefined), requestId, superseded };
   }
 }
 
-/** パスワード設定メールの再送。宛先は画面の入力ではなく、DBの発行の記録（責任者だけが読める一覧）から取る。 */
-export async function resendSetPassword(d: IssueDeps, requestId: unknown): Promise<IssueResult> {
+/** 発行の途中で止まったものを、記録済みの内容のまま続きから実行する（入力し直し不要）。 */
+export async function resumeIssuance(d: IssueDeps, requestId: unknown, captchaToken?: string): Promise<IssueResult> {
   const id = z.string().uuid().safeParse(requestId);
   if (!id.success) return { ok: false, message: "対象を確認できませんでした。" };
   try {
-    const l = await d.rpc("admin_salon_issuances_list", { p_limit: 200 });
-    if (l.error) return { ok: false, message: issueErrorMessage(l.error.message) };
-    const row = (Array.isArray(l.data) ? l.data : []).map(asObj).find((r) => r.request_id === id.data);
+    const l = await listRows(d); if ("error" in l) return { ok: false, message: l.error };
+    const row = l.rows.find((r) => r.request_id === id.data);
+    if (!row || !isOpen(row)) return { ok: false, message: "続きを実行できる状態ではありません（手続き中・発行済みのものだけ）。" };
+    return issueSalonAccount(d, { requestId: id.data, email: row.email, displayName: row.display_name, plan: row.plan_code, captchaToken });
+  } catch (e) { return { ok: false, message: issueErrorMessage(e instanceof Error ? e.message : undefined) }; }
+}
+
+/** パスワード設定メールの再送（メールだけ。アカウントは作り直さない）。宛先は画面の入力ではなく、DBの発行の記録（責任者だけが読める一覧）から取る。 */
+export async function resendSetPassword(d: IssueDeps, requestId: unknown, captchaToken?: string): Promise<IssueResult> {
+  const id = z.string().uuid().safeParse(requestId);
+  if (!id.success) return { ok: false, message: "対象を確認できませんでした。" };
+  try {
+    const l = await listRows(d); if ("error" in l) return { ok: false, message: l.error };
+    const row = l.rows.find((r) => r.request_id === id.data);
     if (!row || row.status !== "issued" || typeof row.email !== "string") return { ok: false, message: "再送できる状態ではありません（発行済み・会社の登録前のものだけ）。" };
-    await d.mailer.sendSetPassword(row.email);
+    try { await d.mailer.sendSetPassword(row.email, captchaToken); } catch (e) {
+      const f = mailFailureOf(e);
+      console.error("[salon-issue] resend failed", { kind: f.kind, code: f.code, status: f.status });
+      return { ok: false, retryAfterSec: f.retryAfterSec ?? undefined, message: `メールを再送できませんでした。${mailFailureMessage(f)}` };
+    }
     return { ok: true, message: `${row.email} にパスワード設定のメールを再送しました。` };
   } catch (e) { return { ok: false, message: issueErrorMessage(e instanceof Error ? e.message : undefined) }; }
 }
