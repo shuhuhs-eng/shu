@@ -53,7 +53,7 @@ export function mailFailureMessage(f: MailFailure): string {
 }
 /** 認証サービスが5xx（多くは、アカウント作成時のDBトリガーの失敗＝『Database error creating new user』）を返したとき。何も作られておらず、記録だけが残っている。 */
 export function createServerErrorMessage(e: CreateUserError): string {
-  return `認証サービスがアカウント作成時にエラーを返しました（状態 ${e.status ?? "不明"}${e.code ? `／コード ${e.code}` : ""}）。アカウントは作られておらず、発行の記録だけが残っています（重複や二重付与は起きません）。原因を取り除いてから「続きから再開」を押してください。主な原因は、アカウント作成時のDB処理（トリガー）の失敗です。Supabaseのダッシュボードの Logs（Auth／Postgres）で、直前のエラー（例: salon registration is by invitation only）を確認してください。`;
+  return `認証サービスがアカウント作成時にエラーを返しました（状態 ${e.status ?? "不明"}${e.code ? `／コード ${e.code}` : ""}）。アカウントは作られておらず、発行の記録だけが残っています（重複や二重付与は起きません）。原因を取り除いてから「続きから再開」を押してください。主な原因は、アカウント作成時のDB処理（トリガー）の失敗です（Postgresログに salon registration is by invitation only／hint: salon_signup_guard があれば、サロン登録ガードが拒否しています。DBの修正 0131 の適用状況を確認してください）。Supabaseのダッシュボードの Logs（Auth／Postgres）で、直前のエラー（例: salon registration is by invitation only）を確認してください。`;
 }
 const mailFailureOf = (e: unknown): MailFailure => (e instanceof MailError ? e.failure : { kind: "other", code: null, status: null, retryAfterSec: null });
 
@@ -75,6 +75,7 @@ export function issueErrorMessage(m: string | undefined): string {
   if (s.includes("responsible only") || s.includes("insufficient permission")) return "この操作は責任者のみ行えます。";
   if (s.includes("invalid email")) return "メールアドレスを正しく入力してください。";
   if (s.includes("already linked")) return "会社の登録が済んでいるため、取り消せません。";
+  if (s.includes("issuance is not pending")) return "この発行は既にアカウント作成済み、または取り消されています。一覧で状態を確認してください。";
   if (s.includes("issuance not found")) return "対象の発行の記録が見つかりません。";
   if (s.includes("invalid salon name")) return "サロン名は1〜100文字で入力してください。";
   if (s.includes("issuance was cancelled")) return "この発行は取り消されています。新しく発行してください。";
@@ -139,9 +140,18 @@ export async function issueSalonAccount(d: IssueDeps, raw: { requestId: unknown;
           userId = f0.id; resumed = true;
         }
       }
+      // 登録ガード（0120/0131）用の、この発行だけの使い切りトークン。★認証サービスは app_metadata を INSERT の後に書くため、INSERT時点で届く user_metadata に入れる。
+      // トークンはDBに保存された乱数で、責任者の操作（このサーバー）だけが取得できる。サイトの一般の新規登録からは知り得ない。0131 未適用のDBでは取得できず、トークンなしで続行する（ガードが閉じていればDBが拒否する）。
+      let issueToken: string | undefined;
+      if (userId === null) {
+        const t = await d.rpc("admin_salon_issue_create_token", { p_request_id: requestId });
+        const tk = asObj(t.data).token;
+        if (!t.error && typeof tk === "string") issueToken = tk;
+        else if (t.error && !/could not find the function|does not exist|PGRST202|42883/i.test(`${t.error.message ?? ""}`)) return { ok: false, message: issueErrorMessage(t.error.message), requestId, superseded };
+      }
       for (let attempt = 0; userId === null; attempt++) {
         try {
-          userId = (await d.auth.createUser(email, { role: "salon", display_name: displayName, issue_request_id: requestId }, { salon_issue_request_id: requestId })).id;   // app_metadata は本人が書けない。DBのサロン登録ガード（0120）が照合する
+          userId = (await d.auth.createUser(email, { role: "salon", display_name: displayName, issue_request_id: requestId, ...(issueToken ? { issue_token: issueToken } : {}) }, { salon_issue_request_id: requestId })).id;   // app_metadata は本人が書けない。DBのサロン登録ガード（0120）が照合する
           created = userId;
         } catch (e) {
           if (!(e instanceof CreateUserError)) throw e;

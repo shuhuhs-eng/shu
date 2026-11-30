@@ -10,12 +10,13 @@ function fake(opts: { beginStatus?: string; attachError?: string; beginError?: s
     rpc: async (n, a) => {
       calls.push("rpc:" + n);
       if (n === "admin_salon_issue_begin") return opts.beginError ? { data: null, error: { message: opts.beginError } } : { data: { status: opts.beginStatus ?? "pending" }, error: null };
+      if (n === "admin_salon_issue_create_token") return { data: { token: "tok-1111" }, error: null };
       if (n === "admin_salon_issue_attach") return opts.attachError ? { data: null, error: { message: opts.attachError } } : { data: { status: "issued" }, error: null };
       if (n === "admin_salon_issuances_list") return { data: opts.list ?? [], error: null };
       if (n === "admin_salon_issue_cancel") return { data: opts.cancelData ?? { status: "cancelled", auth_user_id: "u-1", repeated: false }, error: null };
       throw new Error("unexpected " + n + JSON.stringify(a));
     },
-    auth: { createUser: async (e, m, a) => { calls.push("create:" + e + ":" + m.role); if (a.salon_issue_request_id !== m.issue_request_id) throw new Error("app_metadata mismatch"); return { id: "u-1" }; }, deleteUser: async (id) => { calls.push("delete:" + id); }, isUnused: async () => opts.unused ?? true, findByEmail: async () => null },
+    auth: { createUser: async (e, m, a) => { calls.push("create:" + e + ":" + m.role); if (m.issue_token !== "tok-1111") throw new Error("token missing"); calls.push("tok"); if (a.salon_issue_request_id !== m.issue_request_id) throw new Error("app_metadata mismatch"); return { id: "u-1" }; }, deleteUser: async (id) => { calls.push("delete:" + id); }, isUnused: async () => opts.unused ?? true, findByEmail: async () => null },
     mailer: { sendSetPassword: async (e) => { calls.push("mail:" + e); if (opts.mailFail) throw new Error("x"); } },
   };
   return { d, calls };
@@ -24,7 +25,7 @@ const input = { requestId: RID, email: " Owner@Example.COM ", displayName: "サ�
 
 test("発行: 記録→アカウント作成(role=salon)→ID記録→メール の順。メールは小文字化、区分の文言を返す", async () => {
   const f = fake(); const r = await issueSalonAccount(f.d, input);
-  assert.deepEqual(f.calls, ["rpc:admin_salon_issue_begin", "create:owner@example.com:salon", "rpc:admin_salon_issue_attach", "mail:owner@example.com"]);
+  assert.deepEqual(f.calls, ["rpc:admin_salon_issue_begin", "rpc:admin_salon_issue_create_token", "create:owner@example.com:salon", "tok", "rpc:admin_salon_issue_attach", "mail:owner@example.com"]);
   assert.equal(r.ok, true); assert.match(r.message, /キャンペーン登録/); assert.match(r.message, /本部が直接徴収/);
 });
 test("発行: 入力が不正なら何も呼ばない（区分・メール・サロン名）", async () => {
@@ -74,6 +75,7 @@ function world(init: { rows?: Row[]; users?: { id: string; email: string; reques
         if (users.some((u) => u.email === a.p_email && !rows.some((r) => r.email === a.p_email && r.status === "pending"))) return { data: null, error: { message: "an account already exists for this email" } };
         rows.push({ request_id: String(a.p_request_id), email: String(a.p_email), display_name: String(a.p_display_name), plan_code: String(a.p_plan), status: "pending" }); return { data: { status: "pending" }, error: null };
       }
+      if (n === "admin_salon_issue_create_token") return { data: { token: "tok-" + a.p_request_id }, error: null };
       if (n === "admin_salon_issue_attach") { const r = rows.find((x) => x.request_id === a.p_request_id); if (!r) return { data: null, error: { message: "issuance not found" } }; r.status = "issued"; return { data: { status: "issued" }, error: null }; }
       if (n === "admin_salon_issuances_list") return { data: rows, error: null };
       if (n === "admin_salon_issue_cancel") { const r = rows.find((x) => x.request_id === a.p_request_id); if (!r) return { data: null, error: { message: "issuance not found" } }; r.status = "cancelled"; return { data: { status: "cancelled", auth_user_id: users.find((u) => u.email === r.email)?.id ?? null, repeated: false }, error: null }; }
@@ -198,4 +200,27 @@ test("止まった発行の再開: 原因解消後に『続きから再開』で
   // 印が違う既存アカウント: 触らない
   const other = world({ rows: [{ request_id: RID, email: "owner@example.com", display_name: "サロンA", plan_code: "campaign", status: "pending" }], users: [{ id: "real", email: "owner@example.com", requestId: null }] });
   const r3 = await issueSalonAccount(other.d, base); assert.equal(r3.ok, false); assert.equal(other.users.length, 1); assert.ok(!other.log.some((l) => l.startsWith("create:") || l.startsWith("delete:") || l.startsWith("mail:")));
+});
+
+test("登録ガード（0131）: 作成の直前に使い切りトークンを取得し、user_metadata（INSERT時点で届く）に入れて作成する。取得は pending のときだけ", async () => {
+  let seen: Record<string, unknown> | null = null;
+  const w = world(); const orig = w.d.auth.createUser; w.d.auth.createUser = async (e, m, a) => { seen = m; return orig(e, m, a); };
+  const r = await issueSalonAccount(w.d, base);
+  assert.equal(r.ok, true); assert.equal((seen as unknown as Record<string, unknown>).issue_token, "tok-" + RID); assert.equal((seen as unknown as Record<string, unknown>).issue_request_id, RID);
+  // issued の再実行・取消済みでは、トークンを取得せず、アカウントも作らない
+  w.log.length = 0; await issueSalonAccount(w.d, base);
+  assert.ok(!w.log.includes("rpc:admin_salon_issue_create_token") && !w.log.some((l) => l.startsWith("create:")));
+});
+test("0131 未適用のDB（トークンのRPCが無い）: トークンなしで続行し、ガードが開いていれば従来どおり作成できる", async () => {
+  const w = world(); const rpc = w.d.rpc; w.d.rpc = async (n, a) => n === "admin_salon_issue_create_token" ? { data: null, error: { message: "Could not find the function public.admin_salon_issue_create_token" } } : rpc(n, a);
+  let meta: Record<string, unknown> | null = null; const orig = w.d.auth.createUser; w.d.auth.createUser = async (e, m, a) => { meta = m; return orig(e, m, a); };
+  const r = await issueSalonAccount(w.d, base); assert.equal(r.ok, true); assert.ok(!("issue_token" in (meta as unknown as Record<string, unknown>)));
+});
+test("トークン取得が権限などで失敗したら、アカウントを作らず止まる", async () => {
+  const w = world(); const rpc = w.d.rpc; w.d.rpc = async (n, a) => n === "admin_salon_issue_create_token" ? { data: null, error: { message: "responsible only" } } : rpc(n, a);
+  const r = await issueSalonAccount(w.d, base); assert.equal(r.ok, false); assert.equal(w.users.length, 0);
+});
+test("500の案内に、登録ガードの拒否（salon_signup_guard）と 0131 の確認を含める", async () => {
+  const w = world({ createFail: "server" }); const r = await issueSalonAccount(w.d, base);
+  assert.match(r.message, /salon_signup_guard/); assert.match(r.message, /0131/);
 });
