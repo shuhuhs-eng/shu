@@ -15,6 +15,8 @@ import type { PublicStylistForScout } from "@/lib/scouts/types";
 import { AVATAR_SIGNED_URL_EXPIRES_IN } from "@/lib/storage/avatar";
 import { areaSearchV2Enabled } from "@/lib/area/feature-flag";
 import { parseCodesParam, parseModeParam } from "@/lib/area/query-params";
+import { DiagnosisRequiredNotice } from "@/components/salon/diagnosis-required-notice";
+import { getStoreDiagnosisReady } from "@/lib/salon/store-diagnosis";
 import { AreaCandidatesBody } from "./area-candidates";
 
 type Props = {
@@ -69,6 +71,8 @@ export default async function StoreStylistsPage({ params, searchParams }: Props)
     redirect("/salon/company");
   }
 
+  const diagnosisReady = await getStoreDiagnosisReady(supabase, storeId);   // false=未完了（スカウトは送れない。検索・確認はできる）
+
   if (areaSearchV2Enabled()) {
     // 地域検索 v2（フラグ既定オフ）。候補の取得・並び・相性はDBのget_scout_candidates_v2が決める。
     const { paused } = await getStoreRecruitingAccess(storeId);
@@ -82,6 +86,7 @@ export default async function StoreStylistsPage({ params, searchParams }: Props)
         <h1 className="font-serif text-2xl font-bold text-ink">{store.store_name}</h1>
         <p className="mt-3 text-[13px] leading-relaxed text-charcoal">公開している美容師の中から、この店舗との相性を確認してスカウトを送れます。</p>
         {paused && <p role="status" className="mt-6 rounded-lg bg-surface2 px-4 py-3 text-[12.5px] leading-relaxed text-charcoal">{RECRUITING_PAUSED_MESSAGE}。スカウトの送信はできません。</p>}
+        {diagnosisReady === false && <DiagnosisRequiredNotice storeId={storeId} purpose="scout" />}
         <div className="mt-6"><ScoutAllowance storeId={storeId} quota={quotaV2} /></div>
         <AreaCandidatesBody supabase={supabase} storeId={storeId} mode={parseModeParam(sp.mode)} codes={parseCodesParam(sp.codes, 10)} canManage={manage} recruitingPaused={paused} />
       </main>
@@ -158,6 +163,8 @@ export default async function StoreStylistsPage({ params, searchParams }: Props)
           {RECRUITING_PAUSED_MESSAGE}。スカウトの送信はできません。
         </p>
       )}
+
+      {diagnosisReady === false && <DiagnosisRequiredNotice storeId={storeId} purpose="scout" />}
 
       <div className="mt-6">
         <ScoutAllowance storeId={storeId} quota={quota} />

@@ -5,6 +5,8 @@ import { getStoreScoutQuota, getStoreScouts } from "@/lib/store-activity/actions
 import { areaSearchV2Enabled } from "@/lib/area/feature-flag";
 import { getStoreHiringProcesses } from "@/lib/hiring/actions";
 import { countPendingPositiveScouts } from "@/lib/hiring/pending";
+import { DiagnosisRequiredNotice } from "@/components/salon/diagnosis-required-notice";
+import { getStoreDiagnosisReady } from "@/lib/salon/store-diagnosis";
 import { ScoutAllowance } from "@/components/store-activity/scout-allowance";
 
 type Props = {
@@ -51,6 +53,7 @@ export default async function StoreWorkspacePage({ params }: Props) {
   }
 
   const quota = await getStoreScoutQuota(storeId);
+  const diagnosisReady = await getStoreDiagnosisReady(supabase, storeId);
   // 前向きなScout返信のうち、まだ採用進捗に追加していない人数（案内のみ。取得できなければ出さない）。
   const [scouts, processes] = await Promise.all([getStoreScouts(storeId), getStoreHiringProcesses(storeId)]);
   const pendingScouts = scouts && processes ? countPendingPositiveScouts(scouts, processes) : 0;
@@ -67,6 +70,8 @@ export default async function StoreWorkspacePage({ params }: Props) {
       <p className="mt-2 text-[13px] text-sub">
         {store.usage_status === "active" ? "Beauty Reach利用中" : "未利用"}
       </p>
+
+      {diagnosisReady === false && <DiagnosisRequiredNotice storeId={storeId} purpose="both" />}
 
       <div className="mt-6">
         <ScoutAllowance storeId={storeId} quota={quota} />
@@ -150,7 +155,7 @@ export default async function StoreWorkspacePage({ params }: Props) {
           className="flex items-center justify-between rounded-2xl border border-line bg-surface p-5"
         >
           <span className="font-serif text-[15px] font-bold text-ink">サロンらしさ診断</span>
-          <span className="text-[12px] text-sub">編集する ›</span>
+          <span className="text-[12px] text-sub">{diagnosisReady === false ? "未完了（掲載・スカウトに必要）›" : "編集する ›"}</span>
         </Link>
       </div>
 

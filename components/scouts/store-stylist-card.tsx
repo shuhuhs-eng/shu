@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
+import { STORE_DIAGNOSIS_INCOMPLETE_SCOUT, diagnosisPath } from "@/lib/salon/store-diagnosis";
 import { makeRequestIdHolder } from "@/lib/billing/scout-send-rules";
 import { sendStoreScout } from "@/lib/scouts/actions";
 import { RECRUITING_PAUSED_MESSAGE } from "@/lib/contracts/recruiting-access";
@@ -209,6 +211,7 @@ export function StoreStylistCard({ storeId, stylist, match, latestScout, recruit
         )}
 
         {result && <p className="mt-2 text-[11.5px] text-charcoal">{result}</p>}
+        {result === STORE_DIAGNOSIS_INCOMPLETE_SCOUT && <Link href={diagnosisPath(storeId)} className="mt-1 inline-flex min-h-[44px] items-center text-[12px] font-semibold text-ink underline">サロン診断へ進む ›</Link>}
       </div>
       )}
     </div>

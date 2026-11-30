@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getStoreDiagnosisReady } from "@/lib/salon/store-diagnosis";
 import { missingForPublish, publishMissingMessage } from "@/lib/salon/store-publish";
 import { salonStoreProfileFormSchema } from "@/lib/validation/salon-store-profile";
 import type { AuthActionState } from "@/lib/auth/types";
@@ -60,7 +61,8 @@ export async function saveSalonStoreProfileAction(
   }
 
   // 公開で保存するときの必須6項目。足りなければ、具体的な項目名を返す（DBの公開条件と同じ。非公開は途中保存できる）。
-  const missing = missingForPublish({ ...parsed.data, visibility: parsed.data.visibility });
+  const diagnosisReady = parsed.data.visibility === "PUBLIC" ? await getStoreDiagnosisReady(await createClient(), storeId) : null;
+  const missing = missingForPublish({ ...parsed.data, visibility: parsed.data.visibility }, { diagnosisReady });
   if (missing.length > 0) {
     return {
       error: publishMissingMessage(missing),

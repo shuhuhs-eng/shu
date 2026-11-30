@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { RECRUITING_PAUSED_MESSAGE, isRecruitingPausedError } from "@/lib/contracts/recruiting-access";
+import { isDiagnosisIncompleteError, STORE_DIAGNOSIS_INCOMPLETE_SCOUT } from "@/lib/salon/store-diagnosis";
 import { scoutLedgerEnabled } from "@/lib/billing/hire-flags";
 import { ledgerSendErrorMessage, nextSendMode, isUnknownOutcome, UNKNOWN_OUTCOME_MESSAGE, type SendRpcError } from "@/lib/billing/scout-send-rules";
 import { cardGateErrorMessage, salonCardBlockMessage } from "@/lib/billing/salon-card-gate";
@@ -73,6 +74,7 @@ export async function sendStoreScout(
     if (isRecruitingPausedError(error.message)) {
       return { success: false, error: RECRUITING_PAUSED_MESSAGE };
     }
+    if (isDiagnosisIncompleteError(error.message, error.hint)) return { success: false, error: STORE_DIAGNOSIS_INCOMPLETE_SCOUT };
     const suspendedMsg = orgSuspendedMessage(error.message, error.hint);
     if (suspendedMsg) return { success: false, error: suspendedMsg };
     const cardMsg = cardGateErrorMessage(error.message);

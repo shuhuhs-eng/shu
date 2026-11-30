@@ -12,6 +12,8 @@ import { TextareaField } from "@/components/profile/textarea-field";
 import { PREFECTURES } from "@/lib/validation/profile-options";
 import type { SalonVisibilityChoice } from "@/lib/salon/store-visibility";
 import { StoreIntroField } from "@/components/salon-profile/store-intro-field";
+import { DiagnosisRequiredNotice } from "@/components/salon/diagnosis-required-notice";
+import { DIAGNOSIS_LABEL, diagnosisPath } from "@/lib/salon/store-diagnosis";
 import { missingForPublish, publishMissingMessage } from "@/lib/salon/store-publish";
 import { STORE_INTRO_MAX } from "@/lib/validation/salon-store-profile";
 
@@ -39,6 +41,8 @@ type Props = {
   employeeSizeOptions: Array<{ code: string; label: string }>;
   /** 店舗名を読み取り専用にする（名称変更は申請→運営承認。機能フラグ）。表示する名称は店舗の登録名。 */
   nameLocked?: { name: string; requestHref: string } | null;
+  /** サロン診断（文化・タイプ診断）が完了しているか。false=未完了（公開できない）／null=確認できない（画面では止めず、DBが判定）。 */
+  diagnosisReady?: boolean | null;
 };
 
 /**
@@ -53,7 +57,7 @@ type Props = {
  * 既存Formへstore_idを後付けして無理に共通化するのではなく、店舗編集に
  * 必要な項目のみを持つ専用フォームとして新設した。
  */
-export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOptions, nameLocked = null }: Props) {
+export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOptions, nameLocked = null, diagnosisReady = null }: Props) {
   const [state, formAction, isPending] = useActionState(
     saveSalonStoreProfileAction.bind(null, storeId),
     initialAuthActionState,
@@ -81,7 +85,7 @@ export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOpti
       prefecture: String(formData.get("prefecture") ?? ""), city: String(formData.get("city") ?? ""),
       streetAddress: String(formData.get("streetAddress") ?? ""), employeeSizeCode: String(formData.get("employeeSizeCode") ?? ""),
       bio: String(formData.get("bio") ?? ""), visibility: String(formData.get("visibility") ?? ""),
-    });
+    }, { diagnosisReady });
     if (miss.length > 0) { setClientMissing(miss); return; }
     setClientMissing([]);
     submittingRef.current = true;
@@ -102,6 +106,9 @@ export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOpti
   return (
     <form onSubmit={handleSubmit} onChange={dismissSuccess} onInput={dismissSuccess} className="space-y-8">
       <FormErrorBanner message={clientMissing.length > 0 ? publishMissingMessage(clientMissing) : errorMessage} />
+      {(clientMissing.some((m) => m.key === "diagnosis") || (errorMessage ?? "").includes(DIAGNOSIS_LABEL)) && (
+        <Link href={diagnosisPath(storeId)} data-testid="diagnosis-link" className="-mt-4 inline-flex min-h-[44px] items-center text-[13px] font-semibold text-ink underline">サロン診断へ進む ›</Link>
+      )}
       <FormSuccessBanner message={successMessage} />
 
       <fieldset disabled={isPending} key={fieldsKey} className="contents m-0 border-0 p-0">
@@ -179,7 +186,8 @@ export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOpti
 
           <section className="space-y-4">
             <h2 className="eyebrow">公開範囲</h2>
-            <p className="text-[12px] leading-relaxed text-sub">公開するには【必須】の5項目と「店舗紹介（掲載時必須）」の、計6項目の入力が必要です。非公開のままなら、途中まででも保存できます。</p>
+            <p className="text-[12px] leading-relaxed text-sub">公開するには【必須】の5項目と「店舗紹介（掲載時必須）」の計6項目の入力と、{DIAGNOSIS_LABEL}の完了が必要です。非公開のままなら、途中まででも保存できます。</p>
+            {diagnosisReady === false && <DiagnosisRequiredNotice storeId={storeId} purpose="both" />}
             <SalonVisibilityField defaultValue={initialValues.visibility} errors={state.fieldErrors?.visibility} />
           </section>
         </div>

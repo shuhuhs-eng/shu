@@ -1,3 +1,4 @@
+import { STORE_DIAGNOSIS_INCOMPLETE_PUBLISH } from "@/lib/salon/store-diagnosis";
 import { orgSuspendedMessage } from "@/lib/org/lifecycle";
 /**
  * 会社名・店舗名の変更（申請→運営承認）と、店舗ごとの掲載管理。DB: 0126（提案・未適用）。
@@ -61,6 +62,7 @@ export function mapNameError(message: string, hint?: string | null): string {
   if (/name_reason/.test(m)) return `変更の理由を入力してください（${REASON_MAX}文字以内）。`;
   if (/name_reject_reason/.test(m)) return "却下する場合は、理由を入力してください。";
   if (/store_profile_incomplete/.test(m)) return "店舗プロフィールが未完成のため、掲載できません。プロフィールを完成させてください。";
+  if (/store_diagnosis_incomplete|store diagnosis incomplete/.test(m)) return STORE_DIAGNOSIS_INCOMPLETE_PUBLISH;
   if (/store_profile_missing/.test(m)) return "店舗プロフィールが未作成のため、掲載の操作はできません。";
   if (/listing_stale/.test(m)) return "確認後に掲載中の店舗が変わりました。画面を開き直して、もう一度ご確認ください。何も変更されていません。";
   if (/card registration required|salon_card_required/.test(m)) return "カード登録が完了するまで、掲載はできません（停止はできます）。";

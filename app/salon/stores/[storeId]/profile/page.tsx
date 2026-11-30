@@ -8,6 +8,7 @@ import { getSalonStoreAssetsInitialValues } from "@/lib/salon/assets-initial-val
 import { loadStoreAssets } from "@/lib/store-assets/load";
 import { StoreAssetsEditor } from "@/components/store-assets/store-assets-editor";
 import { StoreAssetsSection } from "@/components/store-assets/store-assets-section";
+import { getStoreDiagnosisReady } from "@/lib/salon/store-diagnosis";
 import { canManageStoreHiringHint } from "@/lib/hiring/permissions";
 import { nameChangeControlEnabled } from "@/lib/billing/hire-flags";
 
@@ -50,6 +51,7 @@ export default async function SalonStoreProfilePage({ params }: Props) {
   // 閲覧のみの担当者は、プロフィール・ロゴ・写真・リンクの保存・アップロード・削除ができない（表示上のヒント。最終防衛はDB）。
   const canManage =
     !!user && !!store && (await canManageStoreHiringHint(supabase, user.id, storeId, store.organization_id));
+  const diagnosisReady = await getStoreDiagnosisReady(supabase, storeId);
   // ロゴ・写真・リンクは、店舗別（0081）が使えるときは店舗別を、未適用のときは従来のアカウント共通を使う。
   const storeAssets = !blocked ? await loadStoreAssets(supabase, storeId, "staff") : null;
   const legacyAssets =
@@ -101,6 +103,7 @@ export default async function SalonStoreProfilePage({ params }: Props) {
                 initialValues={initialValues}
                 employeeSizeOptions={employeeSizeOptions}
                 nameLocked={nameChangeControlEnabled() && store?.store_name ? { name: store.store_name, requestHref: "/salon/company/names" } : null}
+                diagnosisReady={diagnosisReady}
               />
             </div>
           ) : (
