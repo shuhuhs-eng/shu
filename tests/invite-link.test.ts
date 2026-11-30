@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { inviteLinkRedirect, INVITE_NEXT_PATH, parseInviteHash } from "../lib/auth/invite-link";
+import { inviteLinkRedirect, INVITE_NEXT_PATH, parseInviteHash, parseInviteQuery } from "../lib/auth/invite-link";
 
 const AT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.sig_abc-123", RT = "refreshTokenValue12345";
 test("invite-link: 正しいハッシュからトークンを取り出す（recovery / invite）", () => {
@@ -29,4 +29,19 @@ test("invite-link: 発行メールは管理者のセッション付きクライ�
   assert.ok(!/\/auth\/callback/.test(mailer));
   const gate = readFileSync("app/auth/set-password/gate.tsx", "utf8");
   assert.ok(/onClick=\{proceed\}/.test(gate) && !/useEffect/.test(gate), "開いただけでは消費しない");
+});
+
+test("invite-link: token_hash 形式（スキャナに強い方式）の検証", () => {
+  const th = "pkce_0123456789abcdef0123456789abcdef";
+  assert.deepEqual(parseInviteQuery(`?token_hash=${th}&type=recovery`), { ok: true, tokenHash: th, type: "recovery" });
+  assert.equal(parseInviteQuery(`?token_hash=${th}&type=signup`).ok, false);
+  assert.equal(parseInviteQuery("?token_hash=<x>&type=recovery").ok, false);
+  assert.equal(parseInviteQuery("").ok, false);
+});
+test("invite-link: ページを開いただけでは認証を呼ばない（ボタンの onClick だけで verifyOtp / setSession）", () => {
+  const gate = readFileSync("app/auth/set-password/gate.tsx", "utf8");
+  const body = gate.slice(gate.indexOf("async function proceed"), gate.indexOf("return ("));
+  assert.ok(/verifyOtp/.test(body) && /setSession/.test(body));
+  assert.ok(!/useEffect/.test(gate));
+  assert.ok(!/verifyOtp|setSession/.test(readFileSync("app/auth/set-password/page.tsx", "utf8")));
 });

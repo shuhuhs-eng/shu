@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { INVITE_LINK_ERROR, INVITE_NEXT_PATH, parseInviteHash } from "@/lib/auth/invite-link";
+import { INVITE_LINK_ERROR, INVITE_NEXT_PATH, parseInviteHash, parseInviteQuery } from "@/lib/auth/invite-link";
 
 export function SetPasswordGate() {
   const [error, setError] = useState<string | null>(null);
@@ -10,10 +10,13 @@ export function SetPasswordGate() {
 
   async function proceed() {
     setBusy(true); setError(null);
+    const q = parseInviteQuery(window.location.search);
     const h = parseInviteHash(window.location.hash);
-    if (!h.ok) { setError(INVITE_LINK_ERROR); setBusy(false); return; }
+    if (!q.ok && !h.ok) { setError(INVITE_LINK_ERROR); setBusy(false); return; }
     try {
-      const { error: e } = await createClient().auth.setSession({ access_token: h.accessToken, refresh_token: h.refreshToken });
+      const auth = createClient().auth;
+      // (A) token_hash: ボタンを押した時だけ消費する。(B) 旧形式のハッシュ: すでに発行済みのトークンからセッションを作る。
+      const { error: e } = q.ok ? await auth.verifyOtp({ token_hash: q.tokenHash, type: q.type }) : await auth.setSession({ access_token: (h as { ok: true; accessToken: string; refreshToken: string }).accessToken, refresh_token: (h as { ok: true; accessToken: string; refreshToken: string }).refreshToken });
       if (e) { setError(INVITE_LINK_ERROR); setBusy(false); return; }
       window.history.replaceState(null, "", window.location.pathname);   // トークンをURLから消す
       window.location.assign(INVITE_NEXT_PATH);
