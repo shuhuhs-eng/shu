@@ -1,5 +1,6 @@
 "use server";
 
+import { orgSuspendedMessage } from "@/lib/org/lifecycle";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -30,6 +31,8 @@ function friendlyError(message: string | undefined): string {
   if (isRecruitingPausedError(m)) return RECRUITING_PAUSED_MESSAGE;
   const cardMsg = cardGateErrorMessage(m);
   if (cardMsg) return cardMsg;
+  const suspendedMsg = orgSuspendedMessage(m);
+  if (suspendedMsg) return suspendedMsg;
   if (m.includes("candidate already exists")) return "すでに採用進捗に追加されています";
   if (m.includes("no engagement")) return "この美容師とはまだ接点がないため、採用進捗に追加できません";
   if (m.includes("not found or not accessible") || m.includes("caller is not")) {

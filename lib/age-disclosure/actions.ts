@@ -1,5 +1,6 @@
 "use server";
 
+import { orgSuspendedMessage } from "@/lib/org/lifecycle";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -36,6 +37,8 @@ export async function requestAgeDisclosure(input: z.infer<typeof requestSchema>)
     if (isRecruitingPausedError(m)) return { success: false, error: RECRUITING_PAUSED_MESSAGE };
     const cardMsg = cardGateErrorMessage(m);
     if (cardMsg) return { success: false, error: cardMsg };
+    const suspendedMsg = orgSuspendedMessage(m);
+    if (suspendedMsg) return { success: false, error: suspendedMsg };
     if (m.includes("not allowed to request")) return { success: false, error: "この店舗で開示を依頼する権限がありません。" };
     if (m.includes("not needed")) return { success: false, error: "この美容師は実年齢を表示しています。依頼は不要です。" };
     return { success: false, error: "この美容師には依頼できません。" };

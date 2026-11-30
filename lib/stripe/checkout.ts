@@ -1,3 +1,4 @@
+import { orgSuspendedMessage } from "@/lib/org/lifecycle";
 import "server-only";
 import { buildMonthlySessionParams, buildScoutCreditSessionParams, buildSuccessFeeSessionParams } from "./session-params";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -20,7 +21,7 @@ type Supa = SupabaseClient<Database>;
 type Rpc = { message: string };
 
 function fail(error: Rpc | null | undefined, fallback: string): never {
-  throw new Error(error?.message || fallback);
+  throw new Error(orgSuspendedMessage(error?.message) ?? (error?.message || fallback));
 }
 
 function siteUrl(): string {

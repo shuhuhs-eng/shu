@@ -12,6 +12,8 @@ import { summarizeFees } from "@/lib/billing/summary";
 import { StoreDirectory, type StoreDirectoryItem } from "@/components/salon-company/store-directory";
 import { multiStoreRegistrationEnabled, nameChangeControlEnabled, storeListingControlEnabled } from "@/lib/billing/hire-flags";
 import { logError } from "@/lib/security/log";
+import { loadSuspension } from "@/lib/org/lifecycle";
+import { SuspensionBanner } from "@/components/salon-company/suspension-banner";
 import { loadStoresPage, parseStoreQuery, STORE_PAGE_SIZE } from "@/lib/stores/page";
 import { StoreDirectoryPaged } from "@/components/salon-company/store-directory-paged";
 
@@ -118,6 +120,9 @@ export default async function SalonCompanyPage({ searchParams }: { searchParams:
     ? await supabase.from("salon_organizations").select("*").in("id", orgIds)
     : { data: [] };
   const orgNameById = new Map((orgs ?? []).map((o) => [o.id, o.name]));
+  // 利用停止中の会社があれば案内（表示のみ。停止の強制はDB。0130が未適用・失敗のときは何も出さない）。
+  const suspensions = await Promise.all(orgIds.slice(0, 10).map((id) => loadSuspension(supabase, id)));
+  const anySuspended = suspensions.some((s) => s?.suspended === true);
 
   // 店舗ごとの所在地・プロフィールの状態（既存の店舗プロフィールから。RLSで見られる店舗の分だけ返る）。
   // 取得に失敗したときは所在地・状態を出さない（「未作成」と誤表示しない）。
@@ -153,6 +158,7 @@ export default async function SalonCompanyPage({ searchParams }: { searchParams:
         <NotificationBell notifications={notifications} unreadCount={unreadCount} role="salon" />
       </div>
 
+      {anySuspended && <SuspensionBanner canViewBilling={showBilling} />}
       <p className="eyebrow mb-2">会社・店舗管理</p>
       <h1 className="font-serif text-2xl font-bold text-ink">会社ダッシュボード</h1>
       <p className="mt-3 text-[13px] leading-relaxed text-charcoal">

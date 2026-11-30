@@ -1,3 +1,4 @@
+import { orgSuspendedMessage } from "@/lib/org/lifecycle";
 /**
  * 会社名・店舗名の変更（申請→運営承認）と、店舗ごとの掲載管理。DB: 0126（提案・未適用）。
  * ★権限・名称の更新・履歴・請求書の固定はすべてDB（SECURITY DEFINER関数と、名称列のガードトリガー）。ここは入力の形式確認・表示・エラー文言だけ。
@@ -47,6 +48,7 @@ export const NAME_FAILED = "処理できませんでした。しばらくして�
 /** DBの例外（message / hint）→ 利用者向けの文言。内部の詳細は出さない。 */
 export function mapNameError(message: string, hint?: string | null): string {
   const m = `${hint ?? ""} ${message}`;
+  const suspended = orgSuspendedMessage(message, hint); if (suspended) return suspended;
   if (/name_request_forbidden|listing_forbidden|insufficient permission|not permitted|permission denied|42501|responsible only/.test(m)) return "この操作を行う権限がありません。";
   if (/name_request_pending/.test(m)) return "この対象には、すでに申請中の変更があります。結果が出るまでお待ちください（取り下げることもできます）。";
   if (/name_request_stale/.test(m)) return "申請後に現在の名称が変わっています。画面を開き直して、内容をご確認ください。何も変更されていません。";

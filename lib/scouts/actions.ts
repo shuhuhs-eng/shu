@@ -1,5 +1,6 @@
 "use server";
 
+import { orgSuspendedMessage } from "@/lib/org/lifecycle";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -72,6 +73,8 @@ export async function sendStoreScout(
     if (isRecruitingPausedError(error.message)) {
       return { success: false, error: RECRUITING_PAUSED_MESSAGE };
     }
+    const suspendedMsg = orgSuspendedMessage(error.message, error.hint);
+    if (suspendedMsg) return { success: false, error: suspendedMsg };
     const cardMsg = cardGateErrorMessage(error.message);
     if (cardMsg) return { success: false, error: cardMsg };
     const ledgerMsg = ledgerSendErrorMessage(error.message);

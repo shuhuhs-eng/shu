@@ -12,6 +12,9 @@ import { BaselineSummary } from "@/components/contracts/baseline-summary";
 import { InvoiceSummary } from "@/components/billing/invoice-summary";
 import { nameChangeControlEnabled, storeListingControlEnabled } from "@/lib/billing/hire-flags";
 import { loadAdminHistory } from "@/lib/names/load";
+import { orgLifecycleControlEnabled } from "@/lib/billing/hire-flags";
+import { loadLifecycle } from "@/lib/org/lifecycle";
+import { OrgLifecyclePanel } from "@/components/admin/org-lifecycle-panel";
 import { loadBillingNameStatus } from "@/lib/names/billing";
 import { BillingNamePanel } from "@/components/admin/billing-name-panel";
 import { targetLabel } from "@/lib/names/names";
@@ -54,6 +57,8 @@ export default async function AdminCompanyDetailPage({ params }: Props) {
   const nameControl = nameChangeControlEnabled();
   const nameHistory = nameControl ? await loadAdminHistory(supabase, organizationId) : null;
   const billingName = nameControl ? await loadBillingNameStatus(supabase, organizationId) : null;
+  // 法人の利用停止・再開／完全削除（0130・フラグ。このページは責任者のみ。0130が未適用のときは出さない）。
+  const lifecycle = orgLifecycleControlEnabled() ? await loadLifecycle(supabase, organizationId) : null;
   const storeNames = stores === null ? [] : stores.map((s) => ({ id: s.store_id, store_name: s.store_name }));
   const orgRow = { name: org.organization_name };
 
@@ -77,6 +82,8 @@ export default async function AdminCompanyDetailPage({ params }: Props) {
         ))}
       </section>
       <p className="mt-3 text-[11.5px] text-sub">整合性の異常：{issues === null ? "取得できませんでした" : `${issues.length}件`} ／ 直近採用日 {fmtDate(org.latest_hired_at)} ／ 直近活動日 {fmtDate(org.latest_activity_at)}</p>
+
+      {lifecycle?.ok === true && <OrgLifecyclePanel data={lifecycle.data} />}
 
       {nameControl && stores !== null && (
         <section className="mt-8" aria-label="名称の管理">

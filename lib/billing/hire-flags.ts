@@ -26,3 +26,6 @@ export function storeListingControlEnabled(env: Record<string, string | undefine
 
 /** 規約・プライバシーポリシーの本文編集（下書き・プレビュー・公開。責任者のみ。0127・提案・未適用）。既定オフ。有効を表す値は '1' だけ。オフの間は従来の /admin/legal のまま。 */
 export function legalEditorEnabled(env: Record<string, string | undefined> = process.env): boolean { return flagEnabled(env.LEGAL_EDITOR_ENABLED); }
+
+/** 法人の利用停止・再開／完全削除の操作画面（運営責任者のみ。0130・提案・未適用）。既定オフ。有効を表す値は '1' だけ。停止そのものの強制はDB（フラグとは無関係）。 */
+export function orgLifecycleControlEnabled(env: Record<string, string | undefined> = process.env): boolean { return flagEnabled(env.ORG_LIFECYCLE_CONTROL_ENABLED); }

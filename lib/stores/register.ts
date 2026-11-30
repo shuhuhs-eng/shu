@@ -1,3 +1,4 @@
+import { orgSuspendedMessage } from "@/lib/org/lifecycle";
 import type { StoreRowInput } from "./csv";
 
 /** 複数店舗の登録（0122のRPC preview_salon_stores / add_salon_stores の呼び出し）。DB呼び出しは注入し、テストで確認する。権限・重複の最終判断はDB。 */
@@ -11,6 +12,7 @@ export const REGISTER_FORBIDDEN = "店舗の登録ができるのは、会社の
 export const REGISTER_ROW_INVALID = "登録できない行があります。プレビューで内容を確認してください。";
 
 function mapError(msg: string): string {
+  const suspended = orgSuspendedMessage(msg); if (suspended) return suspended;
   if (/insufficient permission/.test(msg)) return REGISTER_FORBIDDEN;
   if (/row \d+:/.test(msg)) return REGISTER_ROW_INVALID;
   if (/too many rows/.test(msg)) return "一度に登録できるのは500店舗までです。";

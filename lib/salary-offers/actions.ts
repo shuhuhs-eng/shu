@@ -1,5 +1,6 @@
 "use server";
 
+import { orgSuspendedMessage } from "@/lib/org/lifecycle";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -61,6 +62,8 @@ export async function createStoreSalaryOffer(input: z.infer<typeof storeOfferSch
     if (isRecruitingPausedError(error.message)) return { success: false, error: RECRUITING_PAUSED_MESSAGE };
     const cardMsg = cardGateErrorMessage(error.message);
     if (cardMsg) return { success: false, error: cardMsg };
+    const suspendedMsg = orgSuspendedMessage(error.message, error.hint);
+    if (suspendedMsg) return { success: false, error: suspendedMsg };
     if (error.message.includes("interest required")) {
       return { success: false, error: "この美容師から見学・体験入店の希望が届いていないため、条件を提示できません。" };
     }
