@@ -36,6 +36,8 @@ type Props = {
   storeId: string;
   initialValues: SalonStoreProfileFormInitialValues;
   employeeSizeOptions: Array<{ code: string; label: string }>;
+  /** 店舗名を読み取り専用にする（名称変更は申請→運営承認。機能フラグ）。表示する名称は店舗の登録名。 */
+  nameLocked?: { name: string; requestHref: string } | null;
 };
 
 /**
@@ -50,7 +52,7 @@ type Props = {
  * 既存Formへstore_idを後付けして無理に共通化するのではなく、店舗編集に
  * 必要な項目のみを持つ専用フォームとして新設した。
  */
-export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOptions }: Props) {
+export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOptions, nameLocked = null }: Props) {
   const [state, formAction, isPending] = useActionState(
     saveSalonStoreProfileAction.bind(null, storeId),
     initialAuthActionState,
@@ -94,13 +96,21 @@ export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOpti
         <div className="space-y-8">
           <section className="space-y-4">
             <h2 className="eyebrow">店舗プロフィール</h2>
-            <TextField
-              id="salonName"
-              name="salonName"
-              label="店舗名（屋号）"
-              defaultValue={initialValues.salonName}
-              errors={state.fieldErrors?.salonName}
-            />
+            {nameLocked ? (
+              <div>
+                <p className="text-[13px] font-semibold text-ink">店舗名（屋号）</p>
+                <p className="mt-1 rounded-xl border border-line bg-surface2 px-4 py-3 text-[14px] text-ink" data-testid="store-name-readonly">{nameLocked.name}</p>
+                <p className="mt-1.5 text-[11.5px] leading-relaxed text-sub">店舗名はここでは変更できません。変更する場合は <Link href={nameLocked.requestHref} className="font-semibold underline">名称変更を申請</Link> してください（運営の承認後に変更されます）。</p>
+              </div>
+            ) : (
+              <TextField
+                id="salonName"
+                name="salonName"
+                label="店舗名（屋号）"
+                defaultValue={initialValues.salonName}
+                errors={state.fieldErrors?.salonName}
+              />
+            )}
             <SelectField
               id="prefecture"
               name="prefecture"

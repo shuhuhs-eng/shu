@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { StoreListingButton } from "@/components/salon-company/store-listing-button";
 
 export type StoreDirectoryItem = {
   id: string;
@@ -14,12 +15,17 @@ export type StoreDirectoryItem = {
   profileState: "public" | "private" | "none" | null;
 };
 
-type Props = { stores: StoreDirectoryItem[] };
+type Props = { stores: StoreDirectoryItem[]; /** 店舗ごとの掲載／停止の操作を出す（機能フラグ。オフなら従来の表示のまま） */ listingControl?: boolean };
 
 const PROFILE_LABEL: Record<"public" | "private" | "none", string> = {
   public: "プロフィール公開中",
   private: "プロフィール非公開",
   none: "プロフィール未作成",
+};
+const LISTING_LABEL: Record<"public" | "private" | "none", string> = {
+  public: "掲載中",
+  private: "掲載停止中",
+  none: "プロフィール未作成（掲載なし）",
 };
 
 /**
@@ -27,7 +33,7 @@ const PROFILE_LABEL: Record<"public" | "private" | "none", string> = {
  * 表示する値はすべて既存データ（salon_stores / salon_store_profiles / salon_organizations）。
  * 店舗の画像は店舗単位では保存されていないため、店名の頭文字で識別する（ロゴは店舗ごとではない）。
  */
-export function StoreDirectory({ stores }: Props) {
+export function StoreDirectory({ stores, listingControl = false }: Props) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const filtered = useMemo(
@@ -89,7 +95,7 @@ export function StoreDirectory({ stores }: Props) {
                     </span>
                     {s.profileState && (
                       <span className="rounded-full bg-surface2 px-2.5 py-0.5 text-[10.5px] font-semibold text-sub">
-                        {PROFILE_LABEL[s.profileState]}
+                        {(listingControl ? LISTING_LABEL : PROFILE_LABEL)[s.profileState]}
                       </span>
                     )}
                   </span>
@@ -98,6 +104,9 @@ export function StoreDirectory({ stores }: Props) {
                   <span className="hidden sm:inline">店舗画面へ </span>›
                 </span>
               </Link>
+              {listingControl && (s.profileState === "public" || s.profileState === "private") && (
+                <div className="px-1"><StoreListingButton storeId={s.id} storeName={s.name} listed={s.profileState === "public"} /></div>
+              )}
             </li>
           ))}
         </ul>

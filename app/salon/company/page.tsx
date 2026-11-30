@@ -10,7 +10,7 @@ import { canViewCompanyBilling } from "@/lib/billing/permissions";
 import { getCompanySuccessFees } from "@/lib/billing/actions";
 import { summarizeFees } from "@/lib/billing/summary";
 import { StoreDirectory, type StoreDirectoryItem } from "@/components/salon-company/store-directory";
-import { multiStoreRegistrationEnabled } from "@/lib/billing/hire-flags";
+import { multiStoreRegistrationEnabled, nameChangeControlEnabled, storeListingControlEnabled } from "@/lib/billing/hire-flags";
 import { logError } from "@/lib/security/log";
 
 /**
@@ -154,10 +154,16 @@ export default async function SalonCompanyPage() {
         {showBilling && multiStoreRegistrationEnabled() && (
           <p className="mb-3"><Link href="/salon/company/stores/new" className="text-[13px] underline">＋ 店舗を追加する（1件ずつ／CSV一括）</Link></p>
         )}
+        {nameChangeControlEnabled() && (
+          <p className="mb-3"><Link href="/salon/company/names" className="text-[13px] underline">会社名・店舗名の変更を申請する／申請状況を見る</Link></p>
+        )}
+        {showBilling && storeListingControlEnabled() && storeList.length > 0 && (
+          <p className="mb-3"><Link href="/salon/company/stores/stop-all" className="text-[13px] font-semibold text-[#8A2E2E] underline">すべての店舗の掲載を停止する（確認画面へ）</Link></p>
+        )}
         {storeList.length === 0 ? (
           <p className="py-6 text-center text-[13px] text-sub">アクセスできる店舗がありません。</p>
         ) : (
-          <StoreDirectory stores={directoryItems} />
+          <StoreDirectory stores={directoryItems} listingControl={storeListingControlEnabled()} />
         )}
       </section>
 

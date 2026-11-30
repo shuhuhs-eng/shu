@@ -8,6 +8,7 @@ import { logError } from "@/lib/security/log";
 import { resolveStoredSpecialties } from "@/lib/salon/preserve-specialties";
 import { saveStoreProfile } from "@/lib/salon/store-profile-save";
 import { salonCardBlockMessage } from "@/lib/billing/salon-card-gate";
+import { nameChangeControlEnabled } from "@/lib/billing/hire-flags";
 
 /**
  * 店舗単位プロフィール保存（法人・複数店舗対応 Phase 3B）。
@@ -27,8 +28,16 @@ export async function saveSalonStoreProfileAction(
   _prevState: AuthActionState,
   formData: FormData,
 ): Promise<AuthActionState> {
+  // 名称変更の申請制（0126）が有効なときは、画面から送られた店舗名を使わない（店舗の登録名のまま。DBも名称を変更しない）。
+  let salonName: FormDataEntryValue | null = formData.get("salonName");
+  if (nameChangeControlEnabled()) {
+    const sb = await createClient();
+    const { data: st, error: stErr } = await sb.from("salon_stores").select("store_name").eq("id", storeId).maybeSingle();
+    if (stErr || !st) { logError("saveSalonStoreProfile.storeName", stErr); return { error: "保存に失敗しました。しばらくしてから再度お試しください。" }; }
+    salonName = Array.from(st.store_name).slice(0, 60).join("");
+  }
   const raw = {
-    salonName: formData.get("salonName"),
+    salonName,
     prefecture: formData.get("prefecture"),
     city: formData.get("city"),
     streetAddress: formData.get("streetAddress"),

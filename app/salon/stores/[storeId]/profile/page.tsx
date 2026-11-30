@@ -9,6 +9,7 @@ import { loadStoreAssets } from "@/lib/store-assets/load";
 import { StoreAssetsEditor } from "@/components/store-assets/store-assets-editor";
 import { StoreAssetsSection } from "@/components/store-assets/store-assets-section";
 import { canManageStoreHiringHint } from "@/lib/hiring/permissions";
+import { nameChangeControlEnabled } from "@/lib/billing/hire-flags";
 
 type Props = {
   params: Promise<{ storeId: string }>;
@@ -99,6 +100,7 @@ export default async function SalonStoreProfilePage({ params }: Props) {
                 storeId={storeId}
                 initialValues={initialValues}
                 employeeSizeOptions={employeeSizeOptions}
+                nameLocked={nameChangeControlEnabled() && store?.store_name ? { name: store.store_name, requestHref: "/salon/company/names" } : null}
               />
             </div>
           ) : (

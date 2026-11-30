@@ -18,3 +18,8 @@ export function multiStoreRegistrationEnabled(env: Record<string, string | undef
 
 /** カード必須化のON/OFF管理画面（0124・提案・未適用）。既定オフ。有効を表す値は '1' だけ。採用料の自動請求（auto_charge_enabled）はこの画面からは変更できない。 */
 export function cardRequiredControlEnabled(env: Record<string, string | undefined> = process.env): boolean { return flagEnabled(env.CARD_REQUIRED_CONTROL_ENABLED); }
+
+/** 会社名・店舗名の変更（サロン側は申請のみ→運営が承認。0126・提案・未適用）。既定オフ。有効を表す値は '1' だけ。オフの間は従来の画面のまま。 */
+export function nameChangeControlEnabled(env: Record<string, string | undefined> = process.env): boolean { return flagEnabled(env.NAME_CHANGE_CONTROL_ENABLED); }
+/** 店舗ごとの掲載／掲載停止・全店舗の一括停止（0126・提案・未適用）。既定オフ。有効を表す値は '1' だけ。 */
+export function storeListingControlEnabled(env: Record<string, string | undefined> = process.env): boolean { return flagEnabled(env.STORE_LISTING_CONTROL_ENABLED); }
