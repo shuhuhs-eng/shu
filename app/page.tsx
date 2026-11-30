@@ -386,7 +386,7 @@ export default async function Home() {
             <hr className="hidden h-px w-10 shrink-0 border-0 sm:block" style={{ backgroundColor: "#8A6D3B" }} />
           </div>
           {/* 紹介文: スマホは意味のまとまりごとに改行、PC・タブレットは幅に合わせて、まとまりの途中では改行しない。文章は変更していない。 */}
-          <div className="mx-auto mt-5 max-w-[640px] space-y-4 text-left text-[13px] leading-[1.9] text-charcoal md:space-y-5" data-testid="about-body">
+          <div className="mx-auto mt-5 max-w-[640px] space-y-4 text-center text-[13px] leading-[1.9] text-charcoal md:space-y-5 md:text-left" data-testid="about-body">
             <p>
               <span className="block md:inline-block">Beauty Reach（ビューティーリーチ）は、</span>
               <span className="block md:inline-block">美容師のタイプ診断とサロンからの</span>
