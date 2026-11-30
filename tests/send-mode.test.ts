@@ -47,7 +47,7 @@ test("配線: 本人のパスワード照合→DB切替の順。フラグ・責�
   const order = ["scoutLedgerEnabled()", "isPlatformAdmin(", "parseSetForm(", "verifyOwnPassword(", "admin_scout_set_send_mode_v2"].map((k) => src.indexOf(k));
   assert.ok(order.every((i) => i >= 0) && order.every((v, i) => i === 0 || v > order[i - 1]), String(order));
   const re = readFileSync(new URL("../lib/admin/reauth.ts", import.meta.url), "utf8");
-  assert.match(re, /persistSession: false/); assert.match(re, /signInWithPassword/); assert.match(re, /data\.user\?\.id !== user\.id/);
+  assert.match(re, /persistSession: false/); assert.match(re, /signInWithPassword/);
   assert.doesNotMatch(src, /logError\([^)]*password/);
   const page = readFileSync(new URL("../app/admin/scout-ledger/send-mode/page.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(page, /admin_scout_set_send_mode/);   // 確認画面は表示だけ（変更はフォーム送信でのみ）

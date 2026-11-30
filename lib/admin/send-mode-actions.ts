@@ -24,7 +24,7 @@ export async function setSendModeAction(_prev: SendModeState, formData: FormData
   const parsed = parseSetForm(formData);
   if (!parsed.ok) return { error: parsed.error };
   const v = parsed.value;
-  const who = await verifyOwnPassword(user, v.password);
+  const who = await verifyOwnPassword(user, v.password, formData);
   if (!who.ok) return { error: who.error };
   const rpc = (supabase as unknown as { rpc: (n: string, a: object) => PromiseLike<{ data: unknown; error: { message: string } | null }> }).rpc;
   const { data, error } = await rpc.call(supabase, "admin_scout_set_send_mode_v2", { p_mode: v.to, p_expected_mode: v.expectedMode, p_expected_epoch: v.expectedEpoch, p_reason: v.reason });

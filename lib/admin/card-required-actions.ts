@@ -23,7 +23,7 @@ export async function setCardRequiredAction(_prev: CardRequiredState, formData: 
   const parsed = parseCardForm(formData);
   if (!parsed.ok) return { error: parsed.error };
   const v = parsed.value;
-  const who = await verifyOwnPassword(user, v.password);
+  const who = await verifyOwnPassword(user, v.password, formData);
   if (!who.ok) return { error: who.error };
   const rpc = (supabase as unknown as { rpc: (n: string, a: object) => PromiseLike<{ data: unknown; error: { message: string } | null }> }).rpc;
   const { data, error } = await rpc.call(supabase, "admin_salon_card_required_set", { p_value: v.to, p_expected: v.expectedRequired, p_expected_missing: v.to ? v.expectedMissing : 0, p_reason: v.reason });
