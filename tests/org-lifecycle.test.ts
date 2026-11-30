@@ -85,3 +85,12 @@ test("OrgOperations: フラグオフ・読み込み失敗でも無言で非表�
   assert.match(src, /lifecycleFailureText\(lifecycle\)/);
   assert.doesNotMatch(src, /lifecycle\?\.ok === true && /);
 });
+
+test("運営メニューに「カード登録必須化（責任者専用）」→ /admin/card-required（責任者のみ・スタッフには出さない）", () => {
+  const nav = rf("components/admin/admin-nav.tsx", "utf8");
+  assert.match(nav, /\{ href: "\/admin\/card-required", label: "カード登録必須化（責任者専用）" \}/);
+  const staff = rf("lib/admin/staff-menu.ts", "utf8");
+  assert.doesNotMatch(staff, /card-required/);
+  const page = rf("app/admin/card-required/page.tsx", "utf8");
+  assert.match(page, /isPlatformAdmin/); // 既存の権限判定は変更しない
+});
