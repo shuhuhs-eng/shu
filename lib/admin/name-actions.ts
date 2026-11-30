@@ -52,6 +52,6 @@ export async function directRenameAction(_prev: AdminNameState, formData: FormDa
   const { data, error } = await callRpc(supabase, "admin_rename_direct", { p_target_type: type, p_organization_id: orgId, p_store_id: storeId, p_new_name: n.name, p_reason: r.reason, p_expected_name: expected });
   if (error) { logError("directRename.rpc", error); return { error: mapNameError(error.message, error.hint) }; }
   if (typeof asObj(data)?.history_id !== "string") return { error: NAME_FAILED };
-  revalidatePath(`/admin/companies/${orgId}`);
+  revalidatePath(`/admin/companies/${orgId}`); revalidatePath(`/admin/salons/${orgId}`);
   return { success: "名称を変更しました。変更前後・理由・実行者が履歴に記録されています。" };
 }

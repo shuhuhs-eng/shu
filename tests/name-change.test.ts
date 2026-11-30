@@ -82,7 +82,8 @@ test("掲載の表示: 店舗一覧は店舗ごとのボタン・一括停止の
 });
 test("運営側: 申請の画面は運営の入口ガード、直接変更は責任者の画面（会社詳細）だけ", () => {
   assert.match(src("app/admin/name-changes/page.tsx"), /requireAdminOperator/);
-  const c = src("app/admin/companies/[organizationId]/page.tsx"); assert.match(c, /DirectRenameForm/); assert.match(c, /is_platform_admin/);
+  const c = src("app/admin/companies/[organizationId]/page.tsx"); assert.match(c, /OrgOperations/); assert.match(c, /is_platform_admin/);
+  assert.match(src("components/admin/org-operations.tsx"), /DirectRenameForm/); assert.match(src("app/admin/salons/[organizationId]/page.tsx"), /requireAdminPage/);   // 直接変更は責任者の2つの会社詳細だけ（共通パネル）
   assert.match(src("components/admin/admin-nav.tsx"), /nameChangeControlEnabled/);
 });
 test("DBへの追加は本番適用済みの定義を編集せず、SQLをリポジトリに置かない（0126は承認後に適用）", () => {

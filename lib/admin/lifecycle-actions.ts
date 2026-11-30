@@ -39,7 +39,7 @@ export async function suspendOrgAction(_prev: LifecycleState, formData: FormData
   const { data, error } = await callRpc(g.supabase, "admin_org_suspend", { p_org: g.orgId, p_reason: g.reason });
   if (error) { logError("orgSuspend.rpc", error); return { error: mapLifecycleError(error.message, error.hint) }; }
   const n = asObj(data)?.unlisted; if (typeof n !== "number") return { error: LIFECYCLE_FAILED };
-  revalidatePath(`/admin/companies/${g.orgId}`);
+  revalidatePath(`/admin/companies/${g.orgId}`); revalidatePath(`/admin/salons/${g.orgId}`);
   return { success: `利用停止しました。${n}店舗を非掲載にしました。理由・実行者は履歴に記録されています。` };
 }
 
@@ -48,7 +48,7 @@ export async function resumeOrgAction(_prev: LifecycleState, formData: FormData)
   const { data, error } = await callRpc(g.supabase, "admin_org_resume", { p_org: g.orgId, p_reason: g.reason });
   if (error) { logError("orgResume.rpc", error); return { error: mapLifecycleError(error.message, error.hint) }; }
   if (asObj(data)?.suspended !== false) return { error: LIFECYCLE_FAILED };
-  revalidatePath(`/admin/companies/${g.orgId}`);
+  revalidatePath(`/admin/companies/${g.orgId}`); revalidatePath(`/admin/salons/${g.orgId}`);
   return { success: "利用を再開しました。店舗は自動では掲載されません。サロン側で店舗ごとに再掲載してください。" };
 }
 
@@ -60,6 +60,6 @@ export async function deleteOrgAction(_prev: LifecycleState, formData: FormData)
   const { data, error } = await callRpc(g.supabase, "admin_org_delete", { p_org: g.orgId, p_reason: g.reason, p_confirm_name: confirmName });
   if (error) { logError("orgDelete.rpc", error); return { error: mapLifecycleError(error.message, error.hint) }; }
   if (asObj(data)?.deleted !== true) return { error: LIFECYCLE_FAILED };
-  revalidatePath("/admin/companies");
+  revalidatePath("/admin/companies"); revalidatePath("/admin/salons");
   redirect("/admin/companies");
 }

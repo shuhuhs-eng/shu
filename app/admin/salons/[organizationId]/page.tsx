@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { requireAdminPage } from "@/lib/admin/guard";
 import { getOrganization } from "@/lib/admin/directory";
+import { OrgOperations } from "@/components/admin/org-operations";
 import { ErrorBox, PersonLine, Where, VIS_LABEL, USAGE_LABEL } from "@/components/admin/directory-ui";
 
-/** 運営: 会社詳細（全店舗・登録担当者）。会社の所在地と各店舗の所在地は区別する。読み取り専用。 */
+/** 運営: 会社詳細（全店舗・登録担当者）。会社の所在地と各店舗の所在地は区別する。表示は読み取り専用。責任者は、共通の操作パネル（利用停止・再開・完全削除／名称変更／請求先名称の確認。フラグ・DB準備済みのとき）から操作できる。 */
 export default async function AdminSalonDetailPage({ params }: { params: Promise<{ organizationId: string }> }) {
   const { organizationId } = await params;
   const { supabase } = await requireAdminPage(`/admin/salons/${organizationId}`);
@@ -24,6 +25,7 @@ export default async function AdminSalonDetailPage({ params }: { params: Promise
             <p className="mt-4 flex flex-wrap gap-2 text-[12.5px] font-semibold">
               <Link href={`/admin/messages/new?audience=salon&org=${d.organization.id}`} className="inline-flex min-h-[44px] items-center rounded-full bg-ink px-4 text-white">この会社に連絡する</Link>
             </p>
+            <OrgOperations supabase={supabase} organizationId={d.organization.id} orgName={d.organization.name} stores={d.stores.map((s) => ({ id: s.id, store_name: s.name }))} />
             <h2 className="mt-8 font-serif text-lg font-bold text-ink">登録担当者（会社の権限）</h2>
             <ul className="mt-2 space-y-2 rounded-2xl border border-line bg-surface p-4">
               {d.members.length === 0 ? <li className="text-[12.5px] text-sub">登録担当者はいません。</li> : d.members.map((m) => <PersonLine key={m.user_id} p={m} />)}

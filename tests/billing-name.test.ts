@@ -20,7 +20,7 @@ test("承認前の案内: 一致なら連動・別指定は更新しない・未
 test("画面: 運営専用ガード・フラグ・DBでページ分割・読み取りのみ", () => {
   const p = src("app/admin/billing-names/page.tsx"); assert.match(p, /requireAdminOperator/); assert.match(p, /nameChangeControlEnabled\(\)/);
   const l = src("lib/names/billing.ts"); assert.match(l, /p_limit: MISMATCH_PAGE_SIZE/); assert.match(l, /p_offset/); assert.doesNotMatch(l + p + src("components/admin/billing-name-panel.tsx"), /\.from\(|\.update\(|\.insert\(|organization_billing_profiles/);
-  assert.match(src("app/admin/name-changes/page.tsx"), /BillingNamePanel/); assert.match(src("app/admin/companies/[organizationId]/page.tsx"), /BillingNamePanel/);
+  assert.match(src("app/admin/name-changes/page.tsx"), /BillingNamePanel/); assert.match(src("components/admin/org-operations.tsx"), /BillingNamePanel/);
 });
 test("請求書: 宛名は法人の請求先名・店舗名は明細のみ（既存のPDF）", () => {
   for (const f of ["lib/invoices/pdf.ts", "lib/invoices/subscription-pdf.ts"]) assert.match(src(f), /recipient\.legal_name\} 御中/);

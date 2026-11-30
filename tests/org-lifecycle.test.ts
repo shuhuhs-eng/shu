@@ -37,7 +37,7 @@ test("操作: フラグ・責任者・本人確認（パスワード）・理由
   assert.match(ui, /店舗は自動では掲載されません/);
 });
 test("画面: 責任者向けの会社詳細にフラグつきで追加・サロン側は表示のみ（強制はDB）", () => {
-  const p = src("app/admin/companies/[organizationId]/page.tsx"); assert.match(p, /orgLifecycleControlEnabled\(\)/); assert.match(p, /OrgLifecyclePanel/);
+  const p = src("components/admin/org-operations.tsx"); assert.match(p, /orgLifecycleControlEnabled\(\)/); assert.match(p, /OrgLifecyclePanel/);
   const s = src("app/salon/company/page.tsx"); assert.match(s, /SuspensionBanner/); assert.match(s, /loadSuspension/);
   assert.match(src("components/salon-company/suspension-banner.tsx"), /請求書の確認・お支払いへ/);
 });
@@ -46,4 +46,18 @@ test("サロン側の各操作が、停止中のDBエラーを分かりやすい
 });
 test("0130のSQLはリポジトリに入れない", () => {
   assert.ok(!readdirSync(new URL("../supabase/migrations", import.meta.url)).some((n) => /^01(2[6-9]|[3-9])/.test(n)));
+});
+
+test("両方の会社詳細に、共通の操作パネル（停止・再開・削除／名称変更／請求先名称）を組み込む", () => {
+  const o = src("components/admin/org-operations.tsx");
+  for (const k of ["OrgLifecyclePanel", "DirectRenameForm", "BillingNamePanel", "請求先名称の確認", "名称の変更履歴", "orgLifecycleControlEnabled()", "nameChangeControlEnabled()"]) assert.match(o, new RegExp(k.replace(/[()]/g, "\\$&")));
+  assert.doesNotMatch(o, /\.from\(|\.update\(|\.delete\(/);   // 表示と呼び出しだけ。操作はサーバー処理（責任者・本人確認）
+  for (const f of ["app/admin/companies/[organizationId]/page.tsx", "app/admin/salons/[organizationId]/page.tsx"]) { const s = src(f); assert.match(s, /<OrgOperations /, f); assert.doesNotMatch(s, /<OrgLifecyclePanel|<DirectRenameForm/, f); }
+  assert.match(src("app/admin/companies/[organizationId]/page.tsx"), /is_platform_admin/); assert.match(src("app/admin/salons/[organizationId]/page.tsx"), /requireAdminPage/);
+  assert.match(src("lib/admin/guard.ts"), /isPlatformAdmin\(supabase\)/);
+});
+test("操作後は両方の会社詳細を再読み込みする・本人確認と責任者確認は従来どおり", () => {
+  const l = src("lib/admin/lifecycle-actions.ts"), n = src("lib/admin/name-actions.ts");
+  assert.match(l, /\/admin\/salons\/\$\{g\.orgId\}/); assert.match(n, /\/admin\/salons\/\$\{orgId\}/);
+  assert.match(l, /verifyOwnPassword/); assert.match(l, /isPlatformAdmin\(supabase\)/); assert.match(n, /verifyOwnPassword/); assert.match(n, /isPlatformAdmin\(supabase\)/);
 });
