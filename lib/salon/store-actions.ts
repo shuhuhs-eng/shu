@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { missingForPublish, publishMissingMessage } from "@/lib/salon/store-publish";
 import { salonStoreProfileFormSchema } from "@/lib/validation/salon-store-profile";
 import type { AuthActionState } from "@/lib/auth/types";
 import { logError } from "@/lib/security/log";
@@ -55,6 +56,15 @@ export async function saveSalonStoreProfileAction(
     return {
       error: "入力内容をご確認ください。",
       fieldErrors: parsed.error.flatten().fieldErrors as Record<string, string[]>,
+    };
+  }
+
+  // 公開で保存するときの必須6項目。足りなければ、具体的な項目名を返す（DBの公開条件と同じ。非公開は途中保存できる）。
+  const missing = missingForPublish({ ...parsed.data, visibility: parsed.data.visibility });
+  if (missing.length > 0) {
+    return {
+      error: publishMissingMessage(missing),
+      fieldErrors: Object.fromEntries(missing.map((m) => [m.key, ["公開には入力が必要です"]])) as Record<string, string[]>,
     };
   }
 

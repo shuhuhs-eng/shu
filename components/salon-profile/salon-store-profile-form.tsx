@@ -12,6 +12,7 @@ import { TextareaField } from "@/components/profile/textarea-field";
 import { PREFECTURES } from "@/lib/validation/profile-options";
 import type { SalonVisibilityChoice } from "@/lib/salon/store-visibility";
 import { StoreIntroField } from "@/components/salon-profile/store-intro-field";
+import { missingForPublish, publishMissingMessage } from "@/lib/salon/store-publish";
 import { STORE_INTRO_MAX } from "@/lib/validation/salon-store-profile";
 
 export type SalonStoreProfileFormInitialValues = {
@@ -58,6 +59,7 @@ export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOpti
     initialAuthActionState,
   );
   const submittingRef = useRef(false);
+  const [clientMissing, setClientMissing] = useState<Array<{ key: string; label: string }>>([]);
   // 成功メッセージを消した（再編集を始めた）時点の state。同じ state の成功メッセージは再表示しない。
   const [dismissedFor, setDismissedFor] = useState<unknown>(null);
 
@@ -72,13 +74,23 @@ export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOpti
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (isPending || submittingRef.current) return; // 二重送信の防止
-    submittingRef.current = true;
     const formData = new FormData(e.currentTarget);
+    // 公開で保存するときは、足りない項目名をその場で示す（サーバー側でも同じ確認をする）。非公開なら途中まででも保存できる。
+    const miss = missingForPublish({
+      salonName: nameLocked ? nameLocked.name : String(formData.get("salonName") ?? ""),
+      prefecture: String(formData.get("prefecture") ?? ""), city: String(formData.get("city") ?? ""),
+      streetAddress: String(formData.get("streetAddress") ?? ""), employeeSizeCode: String(formData.get("employeeSizeCode") ?? ""),
+      bio: String(formData.get("bio") ?? ""), visibility: String(formData.get("visibility") ?? ""),
+    });
+    if (miss.length > 0) { setClientMissing(miss); return; }
+    setClientMissing([]);
+    submittingRef.current = true;
     startTransition(() => {
       formAction(formData);
     });
   }
   const dismissSuccess = () => {
+    if (clientMissing.length > 0) setClientMissing([]);
     if (state.success) setDismissedFor(state);
   };
   // 保存中は成功も失敗も出さない。成功は、実際の保存成功のあとだけ。
@@ -89,7 +101,7 @@ export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOpti
 
   return (
     <form onSubmit={handleSubmit} onChange={dismissSuccess} onInput={dismissSuccess} className="space-y-8">
-      <FormErrorBanner message={errorMessage} />
+      <FormErrorBanner message={clientMissing.length > 0 ? publishMissingMessage(clientMissing) : errorMessage} />
       <FormSuccessBanner message={successMessage} />
 
       <fieldset disabled={isPending} key={fieldsKey} className="contents m-0 border-0 p-0">
@@ -98,7 +110,7 @@ export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOpti
             <h2 className="eyebrow">店舗プロフィール</h2>
             {nameLocked ? (
               <div>
-                <p className="text-[13px] font-semibold text-ink">店舗名（屋号）</p>
+                <p className="text-[13px] font-semibold text-ink">店舗名（屋号）【必須】</p>
                 <p className="mt-1 rounded-xl border border-line bg-surface2 px-4 py-3 text-[14px] text-ink" data-testid="store-name-readonly">{nameLocked.name}</p>
                 <p className="mt-1.5 text-[11.5px] leading-relaxed text-sub">店舗名はここでは変更できません。変更する場合は <Link href={nameLocked.requestHref} className="font-semibold underline">名称変更を申請</Link> してください（運営の承認後に変更されます）。</p>
               </div>
@@ -106,7 +118,7 @@ export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOpti
               <TextField
                 id="salonName"
                 name="salonName"
-                label="店舗名（屋号）"
+                label="店舗名（屋号）【必須】"
                 defaultValue={initialValues.salonName}
                 errors={state.fieldErrors?.salonName}
               />
@@ -114,7 +126,7 @@ export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOpti
             <SelectField
               id="prefecture"
               name="prefecture"
-              label="都道府県"
+              label="都道府県【必須】"
               placeholder="選択してください"
               defaultValue={initialValues.prefecture}
               options={PREFECTURES.map((p) => ({ value: p, label: p }))}
@@ -123,7 +135,7 @@ export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOpti
             <TextField
               id="city"
               name="city"
-              label="市区町村（任意）"
+              label="市区町村【必須】"
               required={false}
               defaultValue={initialValues.city}
               errors={state.fieldErrors?.city}
@@ -131,7 +143,7 @@ export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOpti
             <TextField
               id="streetAddress"
               name="streetAddress"
-              label="番地・建物名（任意）"
+              label="番地・建物名【必須】"
               required={false}
               defaultValue={initialValues.streetAddress}
               errors={state.fieldErrors?.streetAddress}
@@ -139,8 +151,9 @@ export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOpti
             <SelectField
               id="employeeSizeCode"
               name="employeeSizeCode"
-              label="従業員数"
+              label="従業員数（規模）【必須】"
               placeholder="選択してください"
+              required={false}
               defaultValue={initialValues.employeeSizeCode}
               options={employeeSizeOptions.map((e) => ({ value: e.code, label: e.label }))}
               errors={state.fieldErrors?.employeeSizeCode}
@@ -166,6 +179,7 @@ export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOpti
 
           <section className="space-y-4">
             <h2 className="eyebrow">公開範囲</h2>
+            <p className="text-[12px] leading-relaxed text-sub">公開するには【必須】の5項目と「店舗紹介（掲載時必須）」の、計6項目の入力が必要です。非公開のままなら、途中まででも保存できます。</p>
             <SalonVisibilityField defaultValue={initialValues.visibility} errors={state.fieldErrors?.visibility} />
           </section>
         </div>

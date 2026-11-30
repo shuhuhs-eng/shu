@@ -32,7 +32,7 @@ export function StoreIntroField({ defaultBio, legacyCulture, unified, max, error
 
   return (
     <div>
-      <label htmlFor="bio" className="mb-1.5 block text-[13px] font-medium text-charcoal">店舗紹介（任意）</label>
+      <label htmlFor="bio" className="mb-1.5 block text-[13px] font-medium text-charcoal">店舗紹介（掲載時必須）</label>
       <textarea
         id="bio" name="bio" rows={8} value={bio} onChange={(e) => setBio(e.target.value)}
         aria-describedby="bio-count" aria-invalid={over > 0}
