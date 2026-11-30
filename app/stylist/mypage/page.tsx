@@ -480,11 +480,9 @@ export default async function StylistMyPage({ searchParams }: { searchParams?: P
         <RetakeLink limit={retakeLimit} href="/stylist/diagnosis/student" hideBaseText hidePrimary={!canStartStudentDiagnosis(careerPhase)} secondary={{ href: "/stylist/diagnosis", label: "現役の美容師向けの診断を受ける" }} />
       )}
       <EmailNotificationSetting back="/stylist/mypage" result={typeof emailPref === "string" ? emailPref : undefined} />
-      <section className="mt-4 rounded-2xl border border-line bg-surface p-4" data-testid="email-change-entry">
-        <h2 className="font-serif text-[15px] font-bold text-ink">ログイン用のメールアドレス</h2>
-        <p className="mt-1 text-[12px] text-charcoal">メールアドレスを変更できます（パスワードで本人確認。新しいアドレスの確認が済むまで、今のアドレスのままです）。</p>
-        <Link href="/stylist/account/email" className="mt-3 inline-flex min-h-[40px] items-center rounded-full border border-line px-4 text-[12px] font-semibold text-ink">メールアドレスを変更する</Link>
-      </section>
+      <p className="mt-4 text-center text-[12px] text-sub" data-testid="email-change-entry">
+        <Link href="/stylist/account/email" className="inline-flex min-h-[44px] items-center px-2 font-semibold text-charcoal underline underline-offset-2">メールアドレスを変更する</Link>
+      </p>
     </main>
   );
 }
