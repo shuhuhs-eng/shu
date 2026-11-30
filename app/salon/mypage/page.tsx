@@ -1,3 +1,4 @@
+import { OVERVIEW_MAX_STORES } from "@/lib/salon/overview";
 import Link from "next/link";
 import { formatExperienceInline } from "@/lib/profile/experience-years";
 import { redirect } from "next/navigation";
@@ -97,13 +98,17 @@ export default async function SalonMyPage({ searchParams }: { searchParams?: Pro
 
   // 「プレビュー」の対象店舗。既存RLS（is_store_accessible）で見える店舗だけが返る。
   // 取得失敗は「店舗なし」とも「未作成」とも別に扱う（旧プロフィールへ黙って切り替えない）。
-  const { data: previewStores, error: previewStoresError } = await supabase
+  // ★店舗が何百あっても重くならないよう、概要には先頭5店舗だけを取得する（総数は件数だけを数える）。残りは「すべての店舗を見る」（会社・店舗管理）。
+  const { data: previewStores, count: storeTotalCount, error: previewStoresError } = await supabase
     .from("salon_stores")
-    .select("id, store_name")
-    .order("store_name", { ascending: true });
+    .select("id, store_name", { count: "exact" })
+    .order("store_name", { ascending: true })
+    .order("id", { ascending: true })
+    .range(0, OVERVIEW_MAX_STORES - 1);
   if (previewStoresError) logError("salonMypage.previewStores", previewStoresError);
 
   const storeList = previewStoresError ? [] : (previewStores ?? []);
+  const totalStores = previewStoresError ? 0 : (storeTotalCount ?? storeList.length);
   type StoreProfileSummary = {
     store_id: string;
     salon_name: string | null;
@@ -130,12 +135,12 @@ export default async function SalonMyPage({ searchParams }: { searchParams?: Pro
     }
   }
   const profileByStore = new Map(storeProfiles.map((sp) => [sp.store_id, sp]));
-  const hasStores = storeList.length > 0;
+  const hasStores = totalStores > 0;
   // 概要欄の表示元:
   //   店舗なし → 旧プロフィール（従来どおり） / 店舗1つ → その店舗プロフィール（未作成なら未作成と表示）
   //   店舗複数 → 概要は店舗ごとの一覧（旧プロフィールの内容は出さない）
   const overviewLoadError = Boolean(previewStoresError) || storeProfilesError || (!hasStores && Boolean(salonError));
-  const singleStore = storeList.length === 1 ? storeList[0] : null;
+  const singleStore = totalStores === 1 ? storeList[0] : null;
   const singleStoreProfile = singleStore ? (profileByStore.get(singleStore.id) ?? null) : null;
   const overview = hasStores ? singleStoreProfile : salon;
 
@@ -203,7 +208,7 @@ export default async function SalonMyPage({ searchParams }: { searchParams?: Pro
               <p className="text-[13px] leading-relaxed text-sub">
                 サロン情報を読み込めませんでした。画面を更新してもう一度お試しください。
               </p>
-            ) : storeList.length > 1 ? (
+            ) : totalStores > 1 ? (
               <p className="text-[13px] leading-relaxed text-sub">
                 店舗が複数あります。美容師に表示される内容は、店舗ごとに下で確認・編集できます。
               </p>
@@ -238,7 +243,7 @@ export default async function SalonMyPage({ searchParams }: { searchParams?: Pro
           ) : storeList.length === 0 ? null : (
             <div className="space-y-4">
               {storeList.map((st) => {
-                const many = storeList.length > 1;
+                const many = totalStores > 1;
                 const sp = profileByStore.get(st.id) ?? null;
                 return (
                   <div key={st.id} className="space-y-2">
@@ -281,6 +286,15 @@ export default async function SalonMyPage({ searchParams }: { searchParams?: Pro
                   </div>
                 );
               })}
+              {totalStores > OVERVIEW_MAX_STORES && (
+                <div className="rounded-xl border border-line bg-surface2 p-4 text-center" data-testid="overview-more-stores">
+                  <p className="text-[13px] font-bold text-ink">登録店舗数：{totalStores}店舗</p>
+                  <p className="mt-1 text-[11.5px] text-sub">ここには先頭の{OVERVIEW_MAX_STORES}店舗のみ表示しています。</p>
+                  <Link href="/salon/company" className="mt-3 flex w-full items-center justify-center rounded-full border-2 border-ink bg-surface px-5 py-3 text-[13.5px] font-semibold text-ink">
+                    すべての店舗を見る
+                  </Link>
+                </div>
+              )}
               <p className="text-[11.5px] leading-relaxed text-sub">
                 美容師に表示される店舗の基本情報・ロゴ・写真・リンクは「店舗プロフィールを編集」でまとめて編集します。保存後は「プレビュー」で美容師からの見え方を確認できます。
               </p>

@@ -23,3 +23,6 @@ export function cardRequiredControlEnabled(env: Record<string, string | undefine
 export function nameChangeControlEnabled(env: Record<string, string | undefined> = process.env): boolean { return flagEnabled(env.NAME_CHANGE_CONTROL_ENABLED); }
 /** 店舗ごとの掲載／掲載停止・全店舗の一括停止（0126・提案・未適用）。既定オフ。有効を表す値は '1' だけ。 */
 export function storeListingControlEnabled(env: Record<string, string | undefined> = process.env): boolean { return flagEnabled(env.STORE_LISTING_CONTROL_ENABLED); }
+
+/** 規約・プライバシーポリシーの本文編集（下書き・プレビュー・公開。責任者のみ。0127・提案・未適用）。既定オフ。有効を表す値は '1' だけ。オフの間は従来の /admin/legal のまま。 */
+export function legalEditorEnabled(env: Record<string, string | undefined> = process.env): boolean { return flagEnabled(env.LEGAL_EDITOR_ENABLED); }

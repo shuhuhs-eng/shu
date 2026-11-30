@@ -16,9 +16,10 @@ function jpDate(iso: string): string {
 }
 
 /** 規約・プライバシーポリシー共通の表示。公開済みの版はDBの保存本文、未公開の間は草案を表示する。 */
-export function LegalPage({ view, other }: { view: LegalView; other: { href: string; label: string } }) {
+export function LegalPage({ view, other, embedded = false }: { view: LegalView; other: { href: string; label: string }; embedded?: boolean }) {
+  const Wrap = embedded ? "div" : "main";
   return (
-    <main className="mx-auto max-w-[720px] px-5 py-12">
+    <Wrap className="mx-auto max-w-[720px] px-5 py-12">
       <div className="mb-7 flex items-center gap-2.5"><span className="eyebrow">Beauty Reach</span><hr className="h-px flex-1 border-0 bg-line" /></div>
       <Link href="/" className="text-[13px] font-semibold text-sub underline">← トップへ戻る</Link>
       <h1 className="mt-4 font-serif text-2xl font-bold text-ink">{view.title}</h1>
@@ -28,15 +29,15 @@ export function LegalPage({ view, other }: { view: LegalView; other: { href: str
       <p className="mt-5 text-[13.5px] leading-[1.9] text-charcoal">{view.lead}</p>
 
       <div className="mt-8 space-y-7">
-        {view.sections.map((s) => (
-          <section key={s.heading}>
+        {view.sections.map((s, i) => (
+          <section key={`${i}-${s.heading}`}>
             <h2 className="font-serif text-[16px] font-bold text-ink">{s.heading}</h2>
-            {s.paragraphs.map((p) => (
-              <p key={p} className="mt-2 text-[13.5px] leading-[1.9] text-charcoal">{p}</p>
+            {s.paragraphs.map((p, j) => (
+              <p key={`${i}-${j}`} className="mt-2 text-[13.5px] leading-[1.9] text-charcoal">{p}</p>
             ))}
             {s.items && s.items.length > 0 && (
               <ul className="mt-2 list-disc space-y-1 pl-5 text-[13.5px] leading-[1.8] text-charcoal">
-                {s.items.map((i) => <li key={i}>{i}</li>)}
+                {s.items.map((it, k) => <li key={k}>{it}</li>)}
               </ul>
             )}
           </section>
@@ -53,6 +54,6 @@ export function LegalPage({ view, other }: { view: LegalView; other: { href: str
       </section>
 
       <p className="mt-8 text-[13px]"><Link href={other.href} className="font-semibold text-ink underline">{other.label}</Link></p>
-    </main>
+    </Wrap>
   );
 }

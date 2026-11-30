@@ -12,6 +12,8 @@ import { summarizeFees } from "@/lib/billing/summary";
 import { StoreDirectory, type StoreDirectoryItem } from "@/components/salon-company/store-directory";
 import { multiStoreRegistrationEnabled, nameChangeControlEnabled, storeListingControlEnabled } from "@/lib/billing/hire-flags";
 import { logError } from "@/lib/security/log";
+import { loadStoresPage, parseStoreQuery, STORE_PAGE_SIZE } from "@/lib/stores/page";
+import { StoreDirectoryPaged } from "@/components/salon-company/store-directory-paged";
 
 /**
  * 会社ダッシュボード（法人・複数店舗対応 Phase 1）。
@@ -41,7 +43,8 @@ import { logError } from "@/lib/security/log";
  * サーバー側検索パラメータを追加する際も、この配列をそのまま絞り込む
  * だけで拡張できる構造にしてある。
  */
-export default async function SalonCompanyPage() {
+export default async function SalonCompanyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -55,10 +58,19 @@ export default async function SalonCompanyPage() {
     redirect("/onboarding/salon");
   }
 
-  const { data: stores } = await supabase
-    .from("salon_stores")
-    .select("*")
-    .order("store_name", { ascending: true });
+  // 店舗一覧はDBでページ分割（0128）。DBが未対応の間（unavailable）だけ、従来どおり全店舗を取得して表示する。
+  const storeQuery = parseStoreQuery(sp);
+  const paged = await loadStoresPage(supabase, storeQuery);
+  if (!paged.ok && paged.reason === "error") logError("salonCompany.storesPage", new Error("stores page failed"));
+  const usePaged = paged.ok;
+  if (paged.ok && paged.data.rows.length === 0 && paged.data.total > 0 && storeQuery.page > 1) {
+    // 範囲外のページ（絞り込み後に件数が減った等）は最終ページへ寄せる。
+    const last = Math.max(1, Math.ceil(paged.data.total / STORE_PAGE_SIZE));
+    redirect(`/salon/company?${new URLSearchParams({ ...(storeQuery.q ? { q: storeQuery.q } : {}), ...(storeQuery.region ? { region: storeQuery.region } : {}), ...(storeQuery.listing !== "all" ? { status: storeQuery.listing } : {}), page: String(last) }).toString()}`);
+  }
+  const { data: stores } = usePaged || !paged.ok && paged.reason === "error"
+    ? { data: [] as { id: string; organization_id: string; store_name: string; usage_status: string }[] }
+    : await supabase.from("salon_stores").select("*").order("store_name", { ascending: true });
   const storeList = stores ?? [];
 
   // 会社横断の採用ダッシュボードへの導線は、会社レベルの役割がある人にだけ出す。
@@ -157,10 +169,14 @@ export default async function SalonCompanyPage() {
         {nameChangeControlEnabled() && (
           <p className="mb-3"><Link href="/salon/company/names" className="text-[13px] underline">会社名・店舗名の変更を申請する／申請状況を見る</Link></p>
         )}
-        {showBilling && storeListingControlEnabled() && storeList.length > 0 && (
+        {showBilling && storeListingControlEnabled() && (paged.ok ? paged.data.all_total : storeList.length) > 0 && (
           <p className="mb-3"><Link href="/salon/company/stores/stop-all" className="text-[13px] font-semibold text-[#8A2E2E] underline">すべての店舗の掲載を停止する（確認画面へ）</Link></p>
         )}
-        {storeList.length === 0 ? (
+        {paged.ok ? (
+          <StoreDirectoryPaged page={paged.data} query={storeQuery} listingControl={storeListingControlEnabled()} />
+        ) : paged.reason === "error" ? (
+          <p role="alert" className="py-6 text-center text-[13px] text-[#8A2E2E]">店舗の一覧を読み込めませんでした。画面を更新してもう一度お試しください。</p>
+        ) : storeList.length === 0 ? (
           <p className="py-6 text-center text-[13px] text-sub">アクセスできる店舗がありません。</p>
         ) : (
           <StoreDirectory stores={directoryItems} listingControl={storeListingControlEnabled()} />

@@ -185,7 +185,7 @@ test("マイページ: 店舗ごとに『見え方を確認』『店舗プロフ
   assert.match(raw, /href="\/salon\/profile"/);
   assert.match(raw, /サロンプロフィールを編集/);
   // 概要欄は、店舗がちょうど1つで店舗プロフィールがあるときだけ店舗プロフィールを使う
-  assert.match(raw, /storeList\.length === 1/);
+  assert.match(raw, /totalStores === 1/); // 5店舗までの表示に変更（総店舗数で判定。旧: storeList.length === 1）
   assert.match(raw, /hasStores \? singleStoreProfile : salon/);
 });
 

@@ -5,6 +5,8 @@ import { getLegalOperatorInfo, isLegalOperatorInfoComplete } from "@/lib/legal/c
 import { LEGAL_DOCUMENTS } from "@/lib/legal/documents";
 import { buildLegalSnapshot, parseLegalSnapshot, sameBody } from "@/lib/legal/snapshot";
 import { jstToday } from "@/lib/billing/format";
+import { legalEditorEnabled } from "@/lib/billing/hire-flags";
+import Link from "next/link";
 import { LegalPublishButton } from "@/components/admin/legal-publish-button";
 
 function fmt(iso: string): string {
@@ -27,6 +29,7 @@ export default async function AdminLegalPage() {
   const operator = getLegalOperatorInfo();
   const operatorComplete = isLegalOperatorInfoComplete(operator);
   // 本文の比較用（運営者情報・施行日は無関係なので、ダミーを入れて本文だけを比べる）。
+  const editor = legalEditorEnabled();
   const dummyOp = { name: "-", address: "-", contactEmail: "-", effectiveDate: null };
 
   return (
@@ -64,13 +67,14 @@ export default async function AdminLegalPage() {
                 現在のコードの本文：版 {doc.version}　／　
                 {current ? <>ユーザーに適用中：版 {current.version}（施行 {fmt(current.effective_at)}・同意 {current.accepted_count}人）</> : "公開された版はまだありません（同意は求めていません）"}
               </p>
-              {mismatch && (
+              {!editor && mismatch && (
                 <p className="mt-2 rounded-lg bg-[#C24545]/10 px-3 py-2 text-[12px] text-[#8A2E2E]">
                   コードの本文が、公開済みの版 {doc.version} と異なっています。版を上げてから公開してください（公開済みの版は変更できません）。
                 </p>
               )}
-              {!same && <LegalPublishButton type={type} defaultDate={jstToday()} disabled={!operatorComplete} />}
-              {same && !mismatch && <p className="mt-2 text-[12px] text-sub">この版は公開済みです。</p>}
+              {editor && <Link href={`/admin/legal/edit/${type}`} className="mt-3 inline-block rounded-full bg-[#285B45] px-4 py-2 text-[12px] font-bold text-white">本文を編集・公開する</Link>}
+              {!editor && !same && <LegalPublishButton type={type} defaultDate={jstToday()} disabled={!operatorComplete} />}
+              {!editor && same && !mismatch && <p className="mt-2 text-[12px] text-sub">この版は公開済みです。</p>}
 
               {rows.length > 0 && (
                 <div className="mt-4 space-y-2 border-t border-line pt-3">
