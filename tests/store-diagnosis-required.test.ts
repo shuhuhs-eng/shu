@@ -47,3 +47,19 @@ test("画面: 診断前でもできることを止めない／診断画面へ誘
   const card = readFileSync("components/scouts/store-stylist-card.tsx", "utf8");
   assert.ok(card.includes("diagnosisPath(storeId)"));
 });
+
+import { loadDiagnosisStatus, loadDiagnosisSummary } from "../lib/salon/store-diagnosis";
+test("会社・店舗管理: 店舗ごとの診断状況（完了/未完了）。DB未適用・失敗では何も出さない", async () => {
+  const ok = { rpc: () => Promise.resolve({ data: [{ store_id: "a", state: "ready" }, { store_id: "b", state: "no_culture_row" }, { store_id: "c", state: "completed_type_unready" }], error: null }) };
+  assert.deepEqual(await loadDiagnosisStatus(ok, ["a", "b", "c"]), { a: "ready", b: "incomplete", c: "incomplete" });
+  assert.equal(await loadDiagnosisStatus(rpc(null, { message: "Could not find the function" }), ["a"]), null);
+  assert.deepEqual(await loadDiagnosisStatus(rpc(null), []), {});
+  assert.deepEqual(await loadDiagnosisSummary(rpc({ total: 100, ready: 50, incomplete: 50 })), { total: 100, ready: 50, incomplete: 50 });
+  assert.equal(await loadDiagnosisSummary(rpc(null, { message: "x" })), null);
+});
+test("画面: 店舗ごとに「診断完了／診断未完了」を表示し、未完了は診断画面へのボタン", () => {
+  const b = readFileSync("components/salon/diagnosis-badge.tsx", "utf8");
+  assert.ok(b.includes("診断完了") && b.includes("診断未完了") && b.includes("diagnosisPath(storeId)"));
+  for (const f of ["components/salon-company/store-directory.tsx", "components/salon-company/store-directory-paged.tsx"]) assert.ok(readFileSync(f, "utf8").includes("DiagnosisBadge"));
+  assert.ok(readFileSync("app/salon/company/page.tsx", "utf8").includes("loadDiagnosisSummary"));
+});

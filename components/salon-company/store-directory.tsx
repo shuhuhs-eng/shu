@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { DiagnosisBadge } from "@/components/salon/diagnosis-badge";
 import { StoreListingButton } from "@/components/salon-company/store-listing-button";
 
 export type StoreDirectoryItem = {
@@ -13,6 +14,8 @@ export type StoreDirectoryItem = {
   usageActive: boolean;
   /** 店舗プロフィールの状態。取得できなかったときは null（状態を表示しない）。 */
   profileState: "public" | "private" | "none" | null;
+  /** サロン診断の状況（DB 0132）。取得できないときは null（表示しない）。 */
+  diagnosis?: "ready" | "incomplete" | null;
 };
 
 type Props = { stores: StoreDirectoryItem[]; /** 店舗ごとの掲載／停止の操作を出す（機能フラグ。オフなら従来の表示のまま） */ listingControl?: boolean };
@@ -104,6 +107,7 @@ export function StoreDirectory({ stores, listingControl = false }: Props) {
                   <span className="hidden sm:inline">店舗画面へ </span>›
                 </span>
               </Link>
+              {s.diagnosis && <div className="px-1"><DiagnosisBadge storeId={s.id} state={s.diagnosis} /></div>}
               {listingControl && (s.profileState === "public" || s.profileState === "private") && (
                 <div className="px-1"><StoreListingButton storeId={s.id} storeName={s.name} listed={s.profileState === "public"} /></div>
               )}

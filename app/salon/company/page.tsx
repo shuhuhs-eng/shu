@@ -15,6 +15,7 @@ import { logError } from "@/lib/security/log";
 import { loadSuspension } from "@/lib/org/lifecycle";
 import { SuspensionBanner } from "@/components/salon-company/suspension-banner";
 import { loadStoresPage, parseStoreQuery, STORE_PAGE_SIZE } from "@/lib/stores/page";
+import { loadDiagnosisStatus, loadDiagnosisSummary } from "@/lib/salon/store-diagnosis";
 import { StoreDirectoryPaged } from "@/components/salon-company/store-directory-paged";
 
 /**
@@ -138,6 +139,9 @@ export default async function SalonCompanyPage({ searchParams }: { searchParams:
     if (spError) logError("salonCompany.storeProfiles", spError);
     else profileByStore = new Map((sps ?? []).map((sp) => [sp.store_id, sp]));
   }
+  // 店舗ごとのサロン診断の状況（DB 0132。未適用・失敗のときは出さない）と、全店舗の件数。
+  const diagIds = paged.ok ? paged.data.rows.map((r) => r.id) : storeList.map((st) => st.id);
+  const [diagStatus, diagSummary] = await Promise.all([loadDiagnosisStatus(supabase, diagIds), loadDiagnosisSummary(supabase)]);
   const directoryItems: StoreDirectoryItem[] = storeList.map((store) => {
     const sp = profileByStore?.get(store.id) ?? null;
     return {
@@ -146,6 +150,7 @@ export default async function SalonCompanyPage({ searchParams }: { searchParams:
       organizationName: orgNameById.get(store.organization_id) ?? "会社情報なし",
       location: sp ? [sp.prefecture, sp.city].filter(Boolean).join(" ") || null : null,
       usageActive: store.usage_status === "active",
+      diagnosis: diagStatus?.[store.id] ?? null,
       profileState: profileByStore === null ? null : !sp ? "none" : sp.visibility === "PUBLIC" ? "public" : "private",
     };
   });
@@ -169,6 +174,11 @@ export default async function SalonCompanyPage({ searchParams }: { searchParams:
         <h2 id="store-list-heading" className="mb-3 font-serif text-[17px] font-bold text-ink">
           店舗一覧
         </h2>
+        {diagSummary && diagSummary.total > 0 && (
+          <p data-testid="diagnosis-summary" className="mb-3 rounded-xl bg-surface2 px-4 py-3 text-[12.5px] leading-relaxed text-charcoal">
+            サロン診断: 完了 {diagSummary.ready}店舗／未完了 {diagSummary.incomplete}店舗（全{diagSummary.total}店舗）。診断は店舗ごとに行い、未完了の店舗は掲載とスカウト送信ができません。診断前でも、プロフィール編集・美容師検索・請求書の確認はできます。
+          </p>
+        )}
         {showBilling && multiStoreRegistrationEnabled() && (
           <p className="mb-3"><Link href="/salon/company/stores/new" className="text-[13px] underline">＋ 店舗を追加する（1件ずつ／CSV一括）</Link></p>
         )}
@@ -179,7 +189,7 @@ export default async function SalonCompanyPage({ searchParams }: { searchParams:
           <p className="mb-3"><Link href="/salon/company/stores/stop-all" className="text-[13px] font-semibold text-[#8A2E2E] underline">すべての店舗の掲載を停止する（確認画面へ）</Link></p>
         )}
         {paged.ok ? (
-          <StoreDirectoryPaged page={paged.data} query={storeQuery} listingControl={storeListingControlEnabled()} />
+          <StoreDirectoryPaged page={paged.data} query={storeQuery} listingControl={storeListingControlEnabled()} diagnosis={diagStatus} />
         ) : paged.reason === "error" ? (
           <p role="alert" className="py-6 text-center text-[13px] text-[#8A2E2E]">店舗の一覧を読み込めませんでした。画面を更新してもう一度お試しください。</p>
         ) : storeList.length === 0 ? (

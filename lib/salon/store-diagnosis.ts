@@ -24,3 +24,27 @@ export async function getStoreDiagnosisReady(supabase: unknown, storeId: string)
     return null;
   }
 }
+
+export type DiagnosisState = "ready" | "incomplete";
+/** 店舗ごとの診断状況（DB 0132 の salon_store_diagnosis_status）。未適用・失敗は null（画面には出さない）。 */
+export async function loadDiagnosisStatus(supabase: unknown, storeIds: string[]): Promise<Record<string, DiagnosisState> | null> {
+  if (storeIds.length === 0) return {};
+  try {
+    const out: Record<string, DiagnosisState> = {};
+    for (let i = 0; i < storeIds.length; i += 500) {
+      const { data, error } = await (supabase as RpcClient).rpc("salon_store_diagnosis_status" as never, { p_store_ids: storeIds.slice(i, i + 500) } as never);
+      if (error || !Array.isArray(data)) return null;
+      for (const r of data as Array<{ store_id?: string; state?: string }>) if (typeof r.store_id === "string") out[r.store_id] = r.state === "ready" ? "ready" : "incomplete";
+    }
+    return out;
+  } catch { return null; }
+}
+/** 会社全体の件数（アクセスできる全店舗）。 */
+export async function loadDiagnosisSummary(supabase: unknown): Promise<{ total: number; ready: number; incomplete: number } | null> {
+  try {
+    const { data, error } = await (supabase as RpcClient).rpc("salon_diagnosis_summary" as never, {} as never);
+    const d = data as { total?: unknown; ready?: unknown; incomplete?: unknown } | null;
+    if (error || !d || typeof d.total !== "number" || typeof d.ready !== "number" || typeof d.incomplete !== "number") return null;
+    return { total: d.total, ready: d.ready, incomplete: d.incomplete };
+  } catch { return null; }
+}

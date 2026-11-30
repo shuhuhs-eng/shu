@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { DiagnosisBadge } from "@/components/salon/diagnosis-badge";
+import type { DiagnosisState } from "@/lib/salon/store-diagnosis";
 import { StoreListingButton } from "@/components/salon-company/store-listing-button";
 import { LISTING_FILTERS, STORE_PAGE_SIZE, storeHref, totalPages, type StorePage, type StoreQuery } from "@/lib/stores/page";
 
@@ -9,7 +11,7 @@ const PROFILE_LABEL = { public: "プロフィール公開中", private: "プロ�
  * 会社・店舗管理の店舗一覧（サーバー側でページ分割）。1ページ20件。検索・絞り込みは GET（URLに残るので戻る・共有ができる）。
  * 表示のデザイン・店舗ごとの掲載操作は従来の一覧（StoreDirectory）と同じ。
  */
-export function StoreDirectoryPaged({ page, query, listingControl }: { page: StorePage; query: StoreQuery; listingControl: boolean }) {
+export function StoreDirectoryPaged({ page, query, listingControl, diagnosis = null }: { page: StorePage; query: StoreQuery; listingControl: boolean; diagnosis?: Record<string, DiagnosisState> | null }) {
   const pages = totalPages(page.total);
   const cur = Math.min(query.page, pages);
   const filtered = Boolean(query.q || query.region || query.listing !== "all");
@@ -54,6 +56,7 @@ export function StoreDirectoryPaged({ page, query, listingControl }: { page: Sto
                 </span>
                 <span className="shrink-0 text-[12px] font-semibold text-ink" aria-label="店舗ダッシュボードへ"><span className="hidden sm:inline">店舗画面へ </span>›</span>
               </Link>
+              {diagnosis && <div className="px-1"><DiagnosisBadge storeId={s.id} state={diagnosis[s.id] ?? null} /></div>}
               {listingControl && s.listing !== "none" && <div className="px-1"><StoreListingButton storeId={s.id} storeName={s.store_name} listed={s.listing === "public"} /></div>}
             </li>
           ))}
