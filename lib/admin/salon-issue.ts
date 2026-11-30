@@ -22,7 +22,7 @@ export type IssueDeps = {
 export type IssueResult = { ok: boolean; message: string; settled?: boolean; requestId?: string; superseded?: boolean; retryAfterSec?: number };
 
 /** アカウント作成の失敗の種類（メール重複は引き継ぎ判定に使う）。 */
-export class CreateUserError extends Error { constructor(readonly kind: "exists" | "rate_limit" | "other", readonly code: string | null = null) { super(`create_user_${kind}`); } }
+export class CreateUserError extends Error { constructor(readonly kind: "exists" | "rate_limit" | "server" | "other", readonly code: string | null = null, readonly status: number | null = null) { super(`create_user_${kind}`); } }
 
 /** パスワード設定メールの送信失敗（Supabase Auth の応答を分類したもの。メールアドレス・トークンは含めない）。 */
 export type MailFailure = { kind: "captcha" | "rate_limit" | "cooldown" | "invalid" | "smtp" | "other"; code: string | null; status: number | null; retryAfterSec: number | null };
@@ -50,6 +50,10 @@ export function mailFailureMessage(f: MailFailure): string {
     case "smtp": return "メールサーバー（SMTP）への送信に失敗しました。数分おいて再送してください。続く場合は、SupabaseのSMTP設定を確認してください。";
     default: return `メールを送れませんでした（原因を特定できません${f.code ? `：コード ${f.code}` : ""}）。時間をおいて再送してください。`;
   }
+}
+/** 認証サービスが5xx（多くは、アカウント作成時のDBトリガーの失敗＝『Database error creating new user』）を返したとき。何も作られておらず、記録だけが残っている。 */
+export function createServerErrorMessage(e: CreateUserError): string {
+  return `認証サービスがアカウント作成時にエラーを返しました（状態 ${e.status ?? "不明"}${e.code ? `／コード ${e.code}` : ""}）。アカウントは作られておらず、発行の記録だけが残っています（重複や二重付与は起きません）。原因を取り除いてから「続きから再開」を押してください。主な原因は、アカウント作成時のDB処理（トリガー）の失敗です。Supabaseのダッシュボードの Logs（Auth／Postgres）で、直前のエラー（例: salon registration is by invitation only）を確認してください。`;
 }
 const mailFailureOf = (e: unknown): MailFailure => (e instanceof MailError ? e.failure : { kind: "other", code: null, status: null, retryAfterSec: null });
 
@@ -127,16 +131,28 @@ export async function issueSalonAccount(d: IssueDeps, raw: { requestId: unknown;
     if (status === "pending") {
       // ③ 認証アカウント。作成の途中で止まっていた（アカウントはあるが記録前）場合は、同じ発行の印があるものだけ引き継ぐ（再作成・重複はしない）。
       let userId: string | null = null;
-      try {
-        userId = (await d.auth.createUser(email, { role: "salon", display_name: displayName, issue_request_id: requestId }, { salon_issue_request_id: requestId })).id;   // app_metadata は本人が書けない。DBのサロン登録ガード（0120）が照合する
-        created = userId;
-      } catch (e) {
-        if (!(e instanceof CreateUserError)) throw e;
-        if (e.kind === "rate_limit") return { ok: false, message: "アカウントの作成が混み合っています。1分ほどおいて、もう一度実行してください（記録は残っているので続きから再開できます）。", requestId, superseded, retryAfterSec: 60 };
-        if (e.kind !== "exists") return { ok: false, message: "認証アカウントを作成できませんでした。時間をおいて、もう一度実行してください（記録は残っているので続きから再開できます）。", requestId, superseded };
-        const found = await d.auth.findByEmail(email);
-        if (!found || found.requestId !== requestId) return { ok: false, message: "このメールアドレスのアカウントは既にあります（この発行で作ったものではありません）。発行できません。", requestId, superseded };
-        userId = found.id; resumed = true;
+      // 2回目以降の実行（記録はあるが未完了）: 作成の途中で止まったアカウントが残っていないかを先に確認し、あれば引き継ぐ（作り直さない）。
+      if (asObj(b.data).repeated === true) {
+        const f0 = await d.auth.findByEmail(email);
+        if (f0) {
+          if (f0.requestId !== requestId) return { ok: false, message: "このメールアドレスのアカウントは既にあります（この発行で作ったものではありません）。発行できません。", requestId, superseded };
+          userId = f0.id; resumed = true;
+        }
+      }
+      for (let attempt = 0; userId === null; attempt++) {
+        try {
+          userId = (await d.auth.createUser(email, { role: "salon", display_name: displayName, issue_request_id: requestId }, { salon_issue_request_id: requestId })).id;   // app_metadata は本人が書けない。DBのサロン登録ガード（0120）が照合する
+          created = userId;
+        } catch (e) {
+          if (!(e instanceof CreateUserError)) throw e;
+          if (e.kind === "server" && attempt === 0) { await new Promise((r) => setTimeout(r, 800)); continue; }   // 一時的な不調なら1回だけやり直す（作成は全か無かなので重複しない）
+          if (e.kind === "rate_limit") return { ok: false, message: "アカウントの作成が混み合っています。1分ほどおいて、もう一度実行してください（記録は残っているので続きから再開できます）。", requestId, superseded, retryAfterSec: 60 };
+          if (e.kind === "server") return { ok: false, requestId, superseded, message: createServerErrorMessage(e) };
+          if (e.kind !== "exists") return { ok: false, message: "認証アカウントを作成できませんでした。時間をおいて、もう一度実行してください（記録は残っているので続きから再開できます）。", requestId, superseded };
+          const found = await d.auth.findByEmail(email);
+          if (!found || found.requestId !== requestId) return { ok: false, message: "このメールアドレスのアカウントは既にあります（この発行で作ったものではありません）。発行できません。", requestId, superseded };
+          userId = found.id; resumed = true;
+        }
       }
       const a = await d.rpc("admin_salon_issue_attach", { p_request_id: requestId, p_auth_user_id: userId });
       if (a.error) {

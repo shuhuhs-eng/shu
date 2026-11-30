@@ -62,14 +62,14 @@ import { classifyMailError, CreateUserError, MailError, mailFailureMessage, resu
 const RID2 = "22222222-2222-4222-8222-222222222222";
 type Row = { request_id: string; email: string; display_name: string; plan_code: string; status: string };
 /** 状態を持つ偽のDB・認証（実際の流れに近い）。 */
-function world(init: { rows?: Row[]; users?: { id: string; email: string; requestId: string | null }[]; mail?: (email: string, token?: string) => void; createFail?: "exists" | "other" } = {}) {
+function world(init: { rows?: Row[]; users?: { id: string; email: string; requestId: string | null }[]; mail?: (email: string, token?: string) => void; createFail?: "exists" | "other" | "server"; createFailTimes?: number } = {}) {
   const rows: Row[] = init.rows ?? []; const users = init.users ?? []; const log: string[] = []; let seq = 0;
   const d: IssueDeps = {
     rpc: async (n, a) => {
       log.push("rpc:" + n);
       if (n === "admin_salon_issue_begin") {
         const ex = rows.find((r) => r.request_id === a.p_request_id);
-        if (ex) return { data: { status: ex.status }, error: null };
+        if (ex) return { data: { status: ex.status, repeated: true }, error: null };
         if (rows.some((r) => r.email === a.p_email && (r.status === "pending" || r.status === "issued"))) return { data: null, error: { message: "an open issuance already exists for this email" } };
         if (users.some((u) => u.email === a.p_email && !rows.some((r) => r.email === a.p_email && r.status === "pending"))) return { data: null, error: { message: "an account already exists for this email" } };
         rows.push({ request_id: String(a.p_request_id), email: String(a.p_email), display_name: String(a.p_display_name), plan_code: String(a.p_plan), status: "pending" }); return { data: { status: "pending" }, error: null };
@@ -80,7 +80,7 @@ function world(init: { rows?: Row[]; users?: { id: string; email: string; reques
       throw new Error("unexpected " + n);
     },
     auth: {
-      createUser: async (e, m, ap) => { log.push("create:" + e); if (init.createFail === "other") throw new CreateUserError("other"); if (init.createFail === "exists" || users.some((u) => u.email === e)) throw new CreateUserError("exists", "email_exists"); const u = { id: "u" + ++seq, email: e, requestId: String(ap.salon_issue_request_id) }; users.push(u); return { id: u.id }; },
+      createUser: async (e, m, ap) => { log.push("create:" + e); if (init.createFail === "server" && (init.createFailTimes ?? 99) > log.filter((l) => l.startsWith("create:")).length - 1) throw new CreateUserError("server", null, 500); if (init.createFail === "other") throw new CreateUserError("other"); if (init.createFail === "exists" || users.some((u) => u.email === e)) throw new CreateUserError("exists", "email_exists"); const u = { id: "u" + ++seq, email: e, requestId: String(ap.salon_issue_request_id) }; users.push(u); return { id: u.id }; },
       deleteUser: async (id) => { log.push("delete:" + id); const i = users.findIndex((u) => u.id === id); if (i >= 0) users.splice(i, 1); },
       isUnused: async () => true,
       findByEmail: async (e) => { const u = users.find((x) => x.email === e); return u ? { id: u.id, requestId: u.requestId } : null; },
@@ -175,4 +175,27 @@ test("セキュリティ: メールアドレス・トークンをログに出さ
   for (const m of lib.matchAll(/console\.error\([^)]*\)/g)) assert.doesNotMatch(m[0], /email|token|captchaToken/i);
   const form = readFileSync(new URL("../components/admin/salon-issue-form.tsx", import.meta.url), "utf8");
   assert.match(form, /TurnstileWidget/); assert.match(form, /busy\.current/);
+});
+
+test("認証サービスが500（アカウント作成のDB処理の失敗）: 何も作らず記録だけ残し、原因の確認先と再開方法を日本語で示す", async () => {
+  const w = world({ createFail: "server" }); const r = await issueSalonAccount(w.d, base);
+  assert.equal(r.ok, false); assert.match(r.message, /状態 500/); assert.match(r.message, /続きから再開/); assert.match(r.message, /Logs/); assert.match(r.message, /二重付与は起きません/);
+  assert.equal(w.users.length, 0); assert.equal(w.rows.length, 1); assert.equal(w.rows[0].status, "pending");
+  assert.equal(w.log.filter((l) => l.startsWith("create:")).length, 2);   // 一時的な不調に備え、1回だけ自動でやり直す
+  assert.ok(!w.log.some((l) => l.startsWith("mail:") || l.startsWith("delete:")));
+});
+test("500が一時的なら、1回の自動やり直しで発行が完了する（アカウントは1つ）", async () => {
+  const w = world({ createFail: "server", createFailTimes: 1 }); const r = await issueSalonAccount(w.d, base);
+  assert.equal(r.ok, true); assert.equal(w.users.length, 1); assert.equal(w.rows[0].status, "issued");
+});
+test("止まった発行の再開: 原因解消後に『続きから再開』で完了。既存アカウントは削除しない・他人のアカウントは引き継がない", async () => {
+  const w = world({ createFail: "server" }); await issueSalonAccount(w.d, base);
+  const ok = world({ rows: w.rows }); const r = await resumeIssuance(ok.d, RID, "t");
+  assert.equal(r.ok, true); assert.equal(ok.users.length, 1); assert.equal(ok.rows[0].status, "issued"); assert.ok(!ok.log.some((l) => l.startsWith("delete:")));
+  // 作成の途中で止まったアカウントが残っている（この発行の印あり）: 再作成せず引き継ぐ。呼ばれるのは findByEmail 経由のみ
+  const orph = world({ rows: [{ request_id: RID, email: "owner@example.com", display_name: "サロンA", plan_code: "campaign", status: "pending" }], users: [{ id: "orph", email: "owner@example.com", requestId: RID }] });
+  const r2 = await issueSalonAccount(orph.d, base); assert.equal(r2.ok, true); assert.ok(!orph.log.some((l) => l.startsWith("create:")));
+  // 印が違う既存アカウント: 触らない
+  const other = world({ rows: [{ request_id: RID, email: "owner@example.com", display_name: "サロンA", plan_code: "campaign", status: "pending" }], users: [{ id: "real", email: "owner@example.com", requestId: null }] });
+  const r3 = await issueSalonAccount(other.d, base); assert.equal(r3.ok, false); assert.equal(other.users.length, 1); assert.ok(!other.log.some((l) => l.startsWith("create:") || l.startsWith("delete:") || l.startsWith("mail:")));
 });

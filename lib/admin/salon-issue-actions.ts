@@ -23,7 +23,7 @@ async function deps(): Promise<IssueDeps> {
         if (error || !data.user) {
           const code = (error as { code?: string } | null)?.code ?? null, status = (error as { status?: number } | null)?.status ?? null;
           console.error("[salon-issue] createUser failed", { code, status });
-          throw new CreateUserError(code === "email_exists" || code === "user_already_exists" || /already (been )?registered/i.test(error?.message ?? "") ? "exists" : status === 429 || code === "over_request_rate_limit" ? "rate_limit" : "other", code);
+          throw new CreateUserError(code === "email_exists" || code === "user_already_exists" || /already (been )?registered/i.test(error?.message ?? "") ? "exists" : status === 429 || code === "over_request_rate_limit" ? "rate_limit" : status !== null && status >= 500 ? "server" : "other", code, status);
         }
         return { id: data.user.id };
       },
