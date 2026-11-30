@@ -30,11 +30,11 @@ test("画面・サーバー処理から変更できる課金設定は、採用�
   const act = src("lib/billing/hire-actions.ts");
   assert.ok(/call\("admin_billing_hire_role_rule_decide", \{\}, ADMIN\)/.test(act), "項目名・値を画面から受け取らない固定の操作");
 });
-test("課金設定の画面: 変更履歴・決定ボタンは責任者だけ。自動請求・カード必須化は表示のみで、変更できないと明記", () => {
+test("課金設定の画面: 変更履歴・決定ボタンは責任者だけ。自動請求は表示のみで変更できないと明記。カード必須化は専用画面（責任者のみ・フラグ）から", () => {
   const page = src("app/admin/hire-agreements/page.tsx");
   assert.ok(/!responsible \?[\s\S]*changes\?\.ok \? <HireRoleRuleDecision \/>/.test(page) && /responsible \? await listSettingChanges/.test(page));
   assert.ok(page.includes("履歴が残らない変更は行いません"), "履歴機能が使えない間は決定ボタンを出さない");
-  assert.ok(page.includes("自動請求とカード必須化は、この画面からは変更できません"));
+  assert.ok(page.includes("自動請求は、この画面からは変更できません") && page.includes("/admin/card-required") && page.includes("cardRequiredControlEnabled()"));
   assert.equal(BILLING_SETTING_LABELS.auto_charge_enabled, "採用料の自動請求"); assert.equal(BILLING_SETTING_LABELS.salon_card_required, "サロンのカード必須化");
   const panel = src("components/admin/billing-settings-panel.tsx");
   assert.ok(panel.includes("disabled={busy || !ok}") && panel.includes("変更されません（OFFのまま）"));

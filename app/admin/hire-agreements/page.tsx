@@ -4,6 +4,7 @@ import { fmtJst, OpsEmpty, OpsError, PageHead } from "@/components/admin/operati
 import { OpenAgreementButton } from "@/components/admin/hire-agreement-panel";
 import { hireBillingEnabled } from "@/lib/billing/hire-flags";
 import { isPlatformAdmin } from "@/lib/admin/is-admin";
+import { cardRequiredControlEnabled } from "@/lib/billing/hire-flags";
 import { getIntegrity, listAgreements, listSettingChanges, listSettings } from "@/lib/billing/hire-loader";
 import { HireRoleRuleDecision } from "@/components/admin/billing-settings-panel";
 import { AGREEMENT_STATUS_LABELS, BILLING_SETTING_LABELS, HIRE_ROLE_RULE_VALUE_LABEL, FEE_ROLE_LABELS, INTEGRITY_LABELS, SCHEDULE_STATUS_LABELS, yen } from "@/lib/billing/hire-agreement";
@@ -42,7 +43,7 @@ export default async function HireAgreementsPage({ searchParams }: Props) {
         {!settings.ok ? <p role="alert" className="mt-2 font-semibold text-[#8A2E2E]">設定の一覧を取得できませんでした（「問題なし」ではありません）。</p> : (
           <ul className="mt-2 space-y-1 text-sub">{settings.data.filter((x) => BILLING_SETTING_LABELS[x.key] || x.status === "undecided").map((x) => (
             <li key={x.key}><span className="text-charcoal">{BILLING_SETTING_LABELS[x.key] ?? x.key}</span>: {x.key === "hire_fee_role_source" && x.status === "decided" ? HIRE_ROLE_RULE_VALUE_LABEL : x.status === "undecided" ? <b className="text-[#8A2E2E]">未決定</b> : x.key === "auto_charge_enabled" || x.key === "salon_card_required" ? (x.value === "true" ? "ON" : "OFF") : x.value}</li>))}</ul>)}
-        <p className="mt-2 text-[12px] text-sub">自動請求とカード必須化は、この画面からは変更できません（現在の値の表示のみ）。</p>
+        <p className="mt-2 text-[12px] text-sub">自動請求は、この画面からは変更できません（現在の値の表示のみ）。カード必須化は、{cardRequiredControlEnabled() ? <Link href="/admin/card-required" className="underline">専用の画面（責任者のみ）</Link> : "専用の画面（まだ有効になっていません）"}から変更します。</p>
         {roleRule?.status === "undecided" && (!responsible ? <p className="mt-2 text-[12px] text-sub">採用料の登録区分ルールの決定は、責任者のみ記録できます。</p>
           : changes?.ok ? <HireRoleRuleDecision />
           : <p role="alert" className="mt-2 text-[12px] font-semibold text-[#8A2E2E]">変更履歴の機能（DB 0113）が使えない状態のため、決定は記録できません（履歴が残らない変更は行いません）。</p>)}

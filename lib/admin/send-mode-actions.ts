@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient as createStatelessClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { isPlatformAdmin } from "@/lib/admin/is-admin";
 import { scoutLedgerEnabled } from "@/lib/billing/hire-flags";
+import { verifyOwnPassword } from "@/lib/admin/reauth";
 import { logError } from "@/lib/security/log";
 import { mapSetError, parseSetForm, SET_FAILED } from "@/lib/scouts/send-mode";
 
@@ -24,11 +24,8 @@ export async function setSendModeAction(_prev: SendModeState, formData: FormData
   const parsed = parseSetForm(formData);
   if (!parsed.ok) return { error: parsed.error };
   const v = parsed.value;
-  try {
-    const verifier = createStatelessClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
-    const { data, error } = await verifier.auth.signInWithPassword({ email: user.email, password: v.password });
-    if (error || data.user?.id !== user.id) return { error: "パスワードが正しくありません。方式は変更されていません。" };
-  } catch (e) { logError("setSendMode.reauth", e); return { error: "本人確認ができませんでした。方式は変更されていません。" }; }
+  const who = await verifyOwnPassword(user, v.password);
+  if (!who.ok) return { error: who.error };
   const rpc = (supabase as unknown as { rpc: (n: string, a: object) => PromiseLike<{ data: unknown; error: { message: string } | null }> }).rpc;
   const { data, error } = await rpc.call(supabase, "admin_scout_set_send_mode_v2", { p_mode: v.to, p_expected_mode: v.expectedMode, p_expected_epoch: v.expectedEpoch, p_reason: v.reason });
   if (error) { logError("setSendMode.rpc", error); return { error: mapSetError(error.message) }; }

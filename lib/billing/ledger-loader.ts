@@ -38,3 +38,7 @@ export const loadSettings = (s: Rpc): Promise<Loaded<BillingSetting[]>> => listS
 import { isHistory, isStatus, type SendModeHistoryRow, type SendModeStatus } from "@/lib/scouts/send-mode";
 export const loadSendModeStatus = (s: Rpc) => rpc<SendModeStatus>(s, "admin_scout_send_mode_status", {}, isStatus);
 export const loadSendModeHistory = (s: Rpc, limit = 30) => rpc<SendModeHistoryRow[]>(s, "admin_scout_send_mode_history", { p_limit: limit }, isHistory);
+
+// カード必須化の管理（0124・提案・未適用）。未適用のDBでは reason="unavailable" になる。
+import { isCardStatus, type CardRequiredStatus } from "@/lib/billing/card-required";
+export const loadCardRequiredStatus = (s: Rpc) => rpc<CardRequiredStatus>(s, "admin_salon_card_required_status", {}, isCardStatus);
