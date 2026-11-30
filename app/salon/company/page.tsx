@@ -10,6 +10,7 @@ import { canViewCompanyBilling } from "@/lib/billing/permissions";
 import { getCompanySuccessFees } from "@/lib/billing/actions";
 import { summarizeFees } from "@/lib/billing/summary";
 import { StoreDirectory, type StoreDirectoryItem } from "@/components/salon-company/store-directory";
+import { multiStoreRegistrationEnabled } from "@/lib/billing/hire-flags";
 import { logError } from "@/lib/security/log";
 
 /**
@@ -150,6 +151,9 @@ export default async function SalonCompanyPage() {
         <h2 id="store-list-heading" className="mb-3 font-serif text-[17px] font-bold text-ink">
           店舗一覧
         </h2>
+        {showBilling && multiStoreRegistrationEnabled() && (
+          <p className="mb-3"><Link href="/salon/company/stores/new" className="text-[13px] underline">＋ 店舗を追加する（1件ずつ／CSV一括）</Link></p>
+        )}
         {storeList.length === 0 ? (
           <p className="py-6 text-center text-[13px] text-sub">アクセスできる店舗がありません。</p>
         ) : (
