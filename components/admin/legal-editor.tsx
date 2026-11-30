@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LegalPage } from "@/components/legal/legal-page";
 import { discardLegalDraftAction, previewLegalDraftPublishAction, publishLegalDraftAction, saveLegalDraftAction } from "@/lib/legal/editor-actions";
 import type { Impact } from "@/lib/legal/editor-actions";
+import { bodyToFullText, parseFullText } from "@/lib/legal/bulk";
 import { diffBodies, isValidVersion, listToText, normalizeBody, textToList, validateDraft } from "@/lib/legal/draft";
 import type { DraftBody } from "@/lib/legal/draft";
 
@@ -24,7 +25,10 @@ export function LegalEditor(p: Props) {
   const [nextId, setNextId] = useState(p.initial.sections.length);
   const [revision, setRevision] = useState<number | null>(p.revision);
   const [saved, setSaved] = useState<string>(() => JSON.stringify(p.hasDraft ? p.initial : null));
-  const [tab, setTab] = useState<"edit" | "preview">("edit");
+  const [tab, setTab] = useState<"edit" | "preview" | "bulk">("edit");
+  const [bulk, setBulk] = useState("");
+  const [applyTitle, setApplyTitle] = useState(true);
+  const parsedBulk = useMemo(() => (bulk.trim() ? parseFullText(bulk) : null), [bulk]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [version, setVersion] = useState(p.suggestedVersion);
@@ -41,6 +45,16 @@ export function LegalEditor(p: Props) {
   const upd = (id: number, patch: Partial<Sec>) => setSecs((l) => l.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   const move = (i: number, d: -1 | 1) => setSecs((l) => { const j = i + d; if (j < 0 || j >= l.length) return l; const c = [...l]; [c[i], c[j]] = [c[j], c[i]]; return c; });
 
+  function applyBulk() {
+    if (!parsedBulk || parsedBulk.sections.length === 0) return;
+    const hasContent = secs.some((s) => s.heading.trim() || s.paragraphs.trim() || s.items.trim());
+    if (hasContent && !window.confirm("現在の条文を、貼り付けた全文の分割結果で置き換えます（保存するまで、保存済みの下書きは変わりません）。よろしいですか？")) return;
+    if (applyTitle && parsedBulk.title) setTitle(parsedBulk.title);
+    if (parsedBulk.lead) setLead(parsedBulk.lead);
+    setSecs(parsedBulk.sections.map((s, i) => ({ id: nextId + i, heading: s.heading, paragraphs: listToText(s.paragraphs, "paragraphs"), items: listToText(s.items, "items") })));
+    setNextId((n) => n + parsedBulk.sections.length);
+    setTab("edit"); setMsg({ ok: true, text: `${parsedBulk.sections.length}項目に分割して反映しました。内容を確認し、必要なら個別に編集して「下書きを保存」してください（まだ保存・公開されていません）。` });
+  }
   async function save() {
     if (busy || problem) return; setBusy(true); setMsg(null);
     const r = await saveLegalDraftAction({ type: p.type, body, expectedRevision: revision, baseVersion: p.baseVersion });
@@ -76,13 +90,29 @@ export function LegalEditor(p: Props) {
       </p>
 
       <div className="mt-4 flex gap-2" role="tablist">
-        {(["edit", "preview"] as const).map((t) => (
+        {(["edit", "bulk", "preview"] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} type="button" onClick={() => setTab(t)}
-            className={`${btn} ${tab === t ? "bg-[#285B45] text-white" : "border border-line text-ink"}`}>{t === "edit" ? "編集" : "プレビュー"}</button>
+            className={`${btn} ${tab === t ? "bg-[#285B45] text-white" : "border border-line text-ink"}`}>{t === "edit" ? "編集" : t === "bulk" ? "全文一括入力" : "プレビュー"}</button>
         ))}
       </div>
 
-      {tab === "edit" ? (
+      {tab === "bulk" ? (
+        <div className="mt-4 space-y-3" data-testid="bulk-input">
+          <p className="text-[12px] leading-relaxed text-sub">全文を貼り付けると、条番号・見出し・本文を自動で分割します（「第1条（目的）」「1. 見出し」「# 見出し」の行を見出しとして認識します）。分割結果を確認してから反映できます。反映後は、従来どおり個別に編集・プレビュー・下書き保存できます。</p>
+          <textarea value={bulk} onChange={(e) => setBulk(e.target.value)} rows={14} placeholder="ここに全文を貼り付け" aria-label="全文" className={field} />
+          <button type="button" onClick={() => setBulk(bodyToFullText(body))} className={`${btn} border border-line text-ink`}>現在の内容を全文として書き出す</button>
+          {parsedBulk && (
+            <div className="rounded-2xl border border-line bg-surface p-4 text-[12px] text-charcoal" aria-label="分割結果">
+              <p className="font-semibold text-ink">分割結果：{parsedBulk.sections.length}項目</p>
+              {parsedBulk.title && <label className="mt-1 flex items-center gap-2"><input type="checkbox" checked={applyTitle} onChange={(e) => setApplyTitle(e.target.checked)} />題名「{parsedBulk.title}」も反映する</label>}
+              {parsedBulk.lead && <p className="mt-1">前文：{parsedBulk.lead.slice(0, 60)}{parsedBulk.lead.length > 60 ? "…" : ""}</p>}
+              <ol className="mt-2 list-decimal space-y-0.5 pl-5">{parsedBulk.sections.map((s, i) => <li key={i}>{s.heading}（段落{s.paragraphs.length}・箇条書き{s.items.length}）</li>)}</ol>
+              {parsedBulk.warnings.map((w) => <p key={w} className="mt-2 rounded-lg bg-[#B8860B]/15 px-3 py-2 text-[#7A5A06]">{w}</p>)}
+              <button type="button" onClick={applyBulk} disabled={parsedBulk.sections.length === 0} className={`${btn} mt-3 bg-[#285B45] text-white`}>この分割で反映する</button>
+            </div>
+          )}
+        </div>
+      ) : tab === "edit" ? (
         <div className="mt-4 space-y-4">
           <label className="block text-[11px] text-sub">題名<input value={title} onChange={(e) => setTitle(e.target.value)} className={field} /></label>
           <label className="block text-[11px] text-sub">前文<textarea value={lead} onChange={(e) => setLead(e.target.value)} rows={4} className={field} /></label>

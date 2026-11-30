@@ -64,3 +64,65 @@ test("サロン概要は5店舗まで・20件ページ・検索条件の解釈",
   assert.equal(storeHref({ q: "a", region: "", listing: "listed", page: 1 }, 3), "/salon/company?q=a&status=listed&page=3");
   assert.equal(parseStoreQuery({ page: "3", status: "stopped" }).listing, "stopped");
 });
+
+import { bodyToFullText, parseFullText } from "../lib/legal/bulk";
+const TERMS = `利用規約
+
+本規約は、Beauty Reach（以下「本サービス」）の利用条件を定めるものです。
+利用者は本規約に同意の上、本サービスを利用するものとします。
+
+第1条（目的）
+本規約は、本サービスの提供条件および運営者と利用者との間の権利義務関係を定めることを目的とします。
+
+第2条（定義）
+本規約において使用する用語の定義は、次のとおりとします。
+・「利用者」とは、本サービスを利用する全ての方をいいます。
+・「サロン」とは、本サービスに登録する美容室をいいます。
+
+第3条 禁止事項
+1. 利用者は、次の行為をしてはなりません。
+(1) 法令に違反する行為
+(2) 他の利用者に不利益を与える行為
+2. 運営者は、禁止事項に該当すると判断した場合、利用を停止できます。
+
+第4条 本サービスは、予告なく内容を変更することがあります。
+`;
+test("全文一括入力: 題名・前文・条の見出し・本文に自動分割", () => {
+  const r = parseFullText(TERMS);
+  assert.equal(r.title, "利用規約"); assert.match(r.lead ?? "", /^本規約は、Beauty Reach/); assert.match(r.lead ?? "", /同意の上/);
+  assert.deepEqual(r.sections.map((s) => s.heading), ["第1条（目的）", "第2条（定義）", "第3条 禁止事項", "第4条"]);
+  assert.equal(r.sections[0].paragraphs.length, 1); assert.equal(r.sections[0].items.length, 0);
+  assert.equal(r.sections[1].items.length, 2); assert.match(r.sections[1].items[0], /^「利用者」とは/); assert.doesNotMatch(r.sections[1].items[0], /^・/);
+  assert.deepEqual(r.sections[2].paragraphs, ["1. 利用者は、次の行為をしてはなりません。", "2. 運営者は、禁止事項に該当すると判断した場合、利用を停止できます。"]);
+  assert.deepEqual(r.sections[2].items, ["(1) 法令に違反する行為", "(2) 他の利用者に不利益を与える行為"]);
+  assert.equal(r.sections[3].heading, "第4条"); assert.match(r.sections[3].paragraphs[0], /^本サービスは、予告なく/);
+  assert.equal(validateDraft(normalizeBody({ title: r.title!, lead: r.lead!, sections: r.sections })), null);
+});
+test("全文一括入力: 全角数字・折り返し行・CRLF・条の枝番・他形式の見出し", () => {
+  const a = parseFullText("第１条（目的）\r\nこの規約は、本サービスの\r\n利用条件を定めます。\r\n\r\n第２条の２（追加）\r\n追加の定め。");
+  assert.deepEqual(a.sections.map((s) => s.heading), ["第１条（目的）", "第２条の２（追加）"]); assert.equal(a.sections[0].paragraphs[0], "この規約は、本サービスの利用条件を定めます。");
+  const b = parseFullText("プライバシーポリシー\n\n当社は個人情報を適切に取り扱います。\n\n1. 取得する情報\n氏名・連絡先を取得します。\n\n2. 利用目的\nサービスの提供のために利用します。");
+  assert.equal(b.title, "プライバシーポリシー"); assert.deepEqual(b.sections.map((s) => s.heading), ["1. 取得する情報", "2. 利用目的"]);
+  const c = parseFullText("# 概要\nこれは概要です。\n\n# 連絡先\nお問い合わせください。");
+  assert.deepEqual(c.sections.map((s) => s.heading), ["概要", "連絡先"]);
+});
+test("全文一括入力: 見出しがない・空・警告", () => {
+  assert.equal(parseFullText("   ").sections.length, 0);
+  const r = parseFullText("ただの文章です。\n\n二つ目の段落。"); assert.equal(r.sections.length, 1); assert.ok(r.warnings.some((w) => /見出しが見つかりませんでした/.test(w)));
+  const e = parseFullText("第1条（目的）\n\n第2条（定義）\n本文。"); assert.ok(e.warnings.some((w) => /本文が空の見出し/.test(w)));
+});
+test("全文一括入力: 現在の内容を全文にして貼り直すと同じ内容に戻る", () => {
+  const r = parseFullText(TERMS); const body = { title: r.title!, lead: r.lead!, sections: r.sections };
+  const again = parseFullText(bodyToFullText(body));
+  assert.equal(again.title, body.title); assert.equal(again.lead, body.lead); assert.deepEqual(again.sections, body.sections);
+});
+test("全文一括入力: 長い貼り付けでも分割できる（100条）", () => {
+  const big = Array.from({ length: 100 }, (_, i) => `第${i + 1}条（見出し${i + 1}）\n本文${i + 1}。`).join("\n\n");
+  const r = parseFullText(`題名\n\n前文です。\n\n${big}`); assert.equal(r.sections.length, 100);
+});
+test("編集画面: 全文一括入力のタブを追加し、個別編集・プレビュー・保存・公開はそのまま", () => {
+  const ui = src("components/admin/legal-editor.tsx");
+  assert.match(ui, /全文一括入力/); assert.match(ui, /parseFullText/); assert.match(ui, /この分割で反映する/); assert.match(ui, /現在の内容を全文として書き出す/);
+  for (const k of ["下書きを保存", "プレビュー", "＋ 項目を追加", "公開内容を確認する", "この項目を削除"]) assert.match(ui, new RegExp(k));
+  assert.doesNotMatch(src("lib/legal/bulk.ts"), /supabase|rpc\(|fetch\(/);   // 分割は画面内だけ（保存はこれまでの下書き保存）
+});
