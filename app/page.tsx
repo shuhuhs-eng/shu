@@ -382,13 +382,27 @@ export default async function Home() {
         <section className="mt-12 text-center lg:mt-10" aria-labelledby="about-heading">
           <div className="flex items-center justify-center gap-4">
             <hr className="hidden h-px w-10 shrink-0 border-0 sm:block" style={{ backgroundColor: "#8A6D3B" }} />
-            <h2 id="about-heading" className="font-serif text-[15px] font-semibold leading-snug text-ink">美容師タイプ診断から、<wbr />自分に合ったサロンとの出会いへ</h2>
+            <h2 id="about-heading" className="font-serif text-[15px] font-semibold leading-snug text-ink"><span className="inline-block">美容師タイプ診断から、</span><span className="inline-block">自分に合ったサロンとの出会いへ</span></h2>
             <hr className="hidden h-px w-10 shrink-0 border-0 sm:block" style={{ backgroundColor: "#8A6D3B" }} />
           </div>
-          <div className="mx-auto mt-4 max-w-[640px] space-y-3 text-left text-[13px] leading-[1.9] text-charcoal">
-            <p>Beauty Reach（ビューティーリーチ）は、美容師のタイプ診断とサロンからのスカウトを通じて、新しい可能性を広げるマッチングサービスです。</p>
-            <p>30問の診断で自分の強みや適性を知り、会員登録することでサロンからのスカウトを受け取れます。</p>
-            <p>今すぐ転職を考えていない美容師さんも、自己分析や将来のキャリアを考えるきっかけとして利用できます。</p>
+          {/* 紹介文: スマホは意味のまとまりごとに改行、PC・タブレットは幅に合わせて、まとまりの途中では改行しない。文章は変更していない。 */}
+          <div className="mx-auto mt-5 max-w-[640px] space-y-4 text-left text-[13px] leading-[1.9] text-charcoal md:space-y-5" data-testid="about-body">
+            <p>
+              <span className="block md:inline-block">Beauty Reach（ビューティーリーチ）は、</span>
+              <span className="block md:inline-block">美容師のタイプ診断とサロンからの</span>
+              <span className="block md:inline-block">スカウトを通じて、新しい可能性を広げる</span>
+              <span className="block md:inline-block">マッチングサービスです。</span>
+            </p>
+            <p>
+              <span className="block md:inline-block">30問の診断で自分の強みや適性を知り、</span>
+              <span className="block md:inline-block">会員登録することで</span>
+              <span className="block md:inline-block">サロンからのスカウトを受け取れます。</span>
+            </p>
+            <p>
+              <span className="block md:inline-block">今すぐ転職を考えていない美容師さんも、</span>
+              <span className="block md:inline-block">自己分析や将来のキャリアを考える</span>
+              <span className="block md:inline-block">きっかけとして利用できます。</span>
+            </p>
           </div>
         </section>
       </div>
