@@ -12,7 +12,7 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
 
 export const metadata = publicPageMetadata({
   title: "無料美容師タイプ診断・自己分析・転職ならBeauty Reach",
-  description: "30問の診断で、美容師としてのタイプがわかります。会員登録して結果を保存すると、診断結果を、相性の合うサロン探しに活かせます。",
+  description: "美容師の強みや適性を30問で診断。Beauty Reach（ビューティーリーチ）は、美容師タイプや市場価値の目安を知り、自分に合ったサロンとの出会いにつなげるマッチングサービスです。転職を考えていない方も自己分析に活用できます。",
   path: "/",
 });
 
@@ -202,15 +202,8 @@ export default async function Home() {
                   は、PCで表示している文言「あなたに合うサロンが分かります。」
                   とは異なる言い回しです。ご指示を文字どおり実装しています。 */}
               {view !== "salon" && view !== "admin" && (<>
-              <p className="hidden text-[14px] leading-[1.8] text-charcoal lg:mt-1.5 lg:block lg:text-[13.5px] lg:leading-[1.4]">
-                30の質問に答えるだけで、
-                <br />
-                あなたの美容師タイプ・市場価値・あなたに合うサロンが分かります。
-              </p>
-              <p className="mt-3 block text-[14px] leading-[1.8] text-charcoal lg:hidden">
-                <span className="block">30の質問に答えるだけで、</span>
-                <span className="block">あなたの美容師タイプ・市場価値・</span>
-                <span className="block">相性の良いサロンが分かります。</span>
+              <p className="mt-3 text-[14px] leading-[1.8] text-charcoal lg:mt-1.5 lg:max-w-[78%] lg:text-[13px] lg:leading-[1.55]">
+                30問の美容師タイプ診断で、自分の強みや市場価値の目安、相性の良いサロンの特徴を発見。転職を考えている方も、今の職場で活躍したい方も、自分らしい働き方を見つけるきっかけに。
               </p>
               </>)}
 
@@ -252,9 +245,11 @@ export default async function Home() {
                 <div className="flex flex-col items-center gap-1.5 text-center lg:gap-1">
                   <BarChart3 size={19} style={{ color: "#8A6D3B" }} />
                   <p className="text-[10.5px] leading-tight text-sub lg:text-[11px] lg:leading-[1.35]">
-                    市場価値がわかる
+                    美容師としての強みや
                     <br />
-                    客観的に評価
+                    市場価値の目安が
+                    <br className="lg:hidden" />
+                    わかる
                   </p>
                 </div>
                 <div className="flex flex-col items-center gap-1.5 text-center lg:gap-1">
@@ -298,7 +293,7 @@ export default async function Home() {
               </div>
             </div>
             <p className="mt-2.5 text-[13.5px] leading-relaxed text-charcoal lg:mt-2 lg:text-[12.5px] lg:leading-snug">
-              あなたのタイプ・市場価値・相性の良いサロンが分かります
+              美容師としての強みや働き方の傾向を知るための8タイプ診断。自分の特徴を理解し、これからのキャリアやサロン選びに役立てられます。
             </p>
             <div className="sm:mt-auto">
               {view === "stylist" ? (
@@ -373,14 +368,19 @@ export default async function Home() {
         </div>
         )}
 
-        {/* Beauty Reachでマッチング */}
-        <div className="mt-12 text-center lg:mt-10">
+        {/* 紹介セクション（検索エンジン・初めての人向けの説明）。 */}
+        <section className="mt-12 text-center lg:mt-10" aria-labelledby="about-heading">
           <div className="flex items-center justify-center gap-4">
-            <hr className="h-px w-10 border-0" style={{ backgroundColor: "#8A6D3B" }} />
-            <p className="font-serif text-[15px] font-semibold text-ink">Beauty Reachでマッチング</p>
-            <hr className="h-px w-10 border-0" style={{ backgroundColor: "#8A6D3B" }} />
+            <hr className="hidden h-px w-10 shrink-0 border-0 sm:block" style={{ backgroundColor: "#8A6D3B" }} />
+            <h2 id="about-heading" className="font-serif text-[15px] font-semibold leading-snug text-ink">美容師タイプ診断から、<wbr />自分に合ったサロンとの出会いへ</h2>
+            <hr className="hidden h-px w-10 shrink-0 border-0 sm:block" style={{ backgroundColor: "#8A6D3B" }} />
           </div>
-        </div>
+          <div className="mx-auto mt-4 max-w-[640px] space-y-3 text-left text-[13px] leading-[1.9] text-charcoal">
+            <p>Beauty Reach（ビューティーリーチ）は、美容師のタイプ診断とサロンからのスカウトを通じて、新しい可能性を広げるマッチングサービスです。</p>
+            <p>30問の診断で自分の強みや適性を知り、会員登録することでサロンからのスカウトを受け取れます。</p>
+            <p>今すぐ転職を考えていない美容師さんも、自己分析や将来のキャリアを考えるきっかけとして利用できます。</p>
+          </div>
+        </section>
       </div>
       <LegalLinks className="mt-10" />
     </main>

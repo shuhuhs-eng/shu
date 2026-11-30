@@ -130,3 +130,18 @@ test("ホーム: 運営管理者でも、30問診断の案内（説明文・ボ�
   assert.match(h, /const showStylistCard = view === "guest" \|\| view === "stylist"/);
   assert.match(h, /const showSalonEntry = view === "guest" \|\| view === "salon"/);
 });
+
+test("トップの文言（2026-11-30 指示）: 説明文・3つの特徴・8タイプ説明・H2と紹介文。H1・診断ボタン・リンク先は維持。説明の重複なし", () => {
+  const h = strip(src("app/page.tsx")).replace(/\s+/g, "");
+  const has = (t: string) => h.includes(t.replace(/\s+/g, ""));
+  assert.ok(has("30問の美容師タイプ診断で、自分の強みや市場価値の目安、相性の良いサロンの特徴を発見。転職を考えている方も、今の職場で活躍したい方も、自分らしい働き方を見つけるきっかけに。"));
+  assert.ok(has("美容師としての強みや") && has("市場価値の目安が"));
+  assert.ok(has("美容師としての強みや働き方の傾向を知るための8タイプ診断。自分の特徴を理解し、これからのキャリアやサロン選びに役立てられます。"));
+  assert.match(src("app/page.tsx"), /<h2 id="about-heading"[^>]*>美容師タイプ診断から、(<wbr \/>)?自分に合ったサロンとの出会いへ<\/h2>/);
+  for (const t of ["Beauty Reach（ビューティーリーチ）は、美容師のタイプ診断とサロンからのスカウトを通じて、新しい可能性を広げるマッチングサービスです。", "30問の診断で自分の強みや適性を知り、会員登録することでサロンからのスカウトを受け取れます。", "今すぐ転職を考えていない美容師さんも、自己分析や将来のキャリアを考えるきっかけとして利用できます。"]) assert.ok(has(t), t);
+  // 旧文言は残さない／同じ文を2か所に置かない
+  for (const old of ["客観的に評価", "あなたのタイプ・市場価値・相性の良いサロンが分かります", "Beauty Reachでマッチング", "30の質問に答えるだけで"]) assert.ok(!h.includes(old), old);
+  assert.equal(h.split("美容師としての強みや働き方の傾向を知るための8タイプ診断").length - 1, 1);
+  assert.match(src("app/page.tsx"), /あなたの才能が、/); assert.ok(has("無料で美容師タイプ診断をする")); assert.match(src("app/page.tsx"), /href="\/stylist\/diagnosis"/);
+  assert.match(src("app/page.tsx"), /title: "無料美容師タイプ診断・自己分析・転職ならBeauty Reach"/);
+});

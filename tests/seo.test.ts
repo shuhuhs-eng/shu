@@ -101,9 +101,10 @@ test("トップ・診断の説明文: 診断で分かることを初見の人に
   assert.equal(pick(diag, "title"), "美容師タイプ診断（30問）｜Beauty Reach");
   // 説明文は、診断直後（タイプ）と登録後（相性は「店舗を探す」画面で自分で確認する導線）の実際の表示に揃え、トップと診断で同じ文を使う
   const common = "30問の診断で、美容師としてのタイプがわかります。会員登録して結果を保存すると、診断結果を、相性の合うサロン探しに活かせます。";
-  assert.equal(pick(home, "description"), common);
+  // トップは検索向けの専用文（2026-11-30 指示）。診断ページは従来どおり。
+  assert.equal(pick(home, "description"), "美容師の強みや適性を30問で診断。Beauty Reach（ビューティーリーチ）は、美容師タイプや市場価値の目安を知り、自分に合ったサロンとの出会いにつなげるマッチングサービスです。転職を考えていない方も自己分析に活用できます。");
   assert.equal(pick(diag, "description"), common + "診断は会員登録なしで始められます。");
-  assert.doesNotMatch(pick(home, "description") + pick(diag, "description"), /市場価値|年収/);
+  assert.doesNotMatch(pick(diag, "description"), /市場価値|年収/);
   // 診断ページの案内は未ログインだけに出し、登録のタイミングを明記
   assert.match(diag, /\{!user && \(/);
   assert.match(diag, /会員登録なしで始められます/);
