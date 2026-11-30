@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { nameChangeControlEnabled, orgLifecycleControlEnabled, storeListingControlEnabled } from "@/lib/billing/hire-flags";
 import { loadAdminHistory } from "@/lib/names/load";
 import { loadBillingNameStatus } from "@/lib/names/billing";
-import { loadLifecycle } from "@/lib/org/lifecycle";
+import { loadLifecycle, lifecycleFailureText } from "@/lib/org/lifecycle";
 import { targetLabel } from "@/lib/names/names";
 import { formatDateTime } from "@/lib/contracts/format";
 import { OrgLifecyclePanel } from "@/components/admin/org-lifecycle-panel";
@@ -16,6 +16,12 @@ import { DirectRenameForm } from "@/components/admin/direct-rename-form";
  * ★呼び出し側のページが責任者（is_platform_admin）だけを通す。DBも各操作で責任者・理由を再確認し、
  *   パスワードの本人確認は各フォームのサーバー処理で行う。フラグがオフ、または対応するDBが未適用のときは、その部分を出さない。
  */
+/** フラグの状態の説明（値そのものは出さず、未設定／長さ／前後の空白の有無だけ）。 */
+function lifecycleFlagState(): string {
+  const v = process.env.ORG_LIFECYCLE_CONTROL_ENABLED;
+  if (v === undefined) return "未設定";
+  return `設定あり・${v.length}文字${v !== v.trim() ? "・前後に空白または改行あり" : ""}`;
+}
 export async function OrgOperations({ supabase, organizationId, orgName, stores }: { supabase: Pick<SupabaseClient, "rpc">; organizationId: string; orgName: string; stores: { id: string; store_name: string }[] | null }) {
   const nameControl = nameChangeControlEnabled();
   const [lifecycle, nameHistory, billingName] = await Promise.all([
@@ -25,7 +31,17 @@ export async function OrgOperations({ supabase, organizationId, orgName, stores 
   ]);
   return (
     <div data-testid="org-operations">
-      {lifecycle?.ok === true && <OrgLifecyclePanel data={lifecycle.data} />}
+      {lifecycle === null ? (
+        <section className="mt-8" aria-label="法人の利用停止・削除" data-testid="org-lifecycle-diagnostic">
+          <p className="eyebrow mb-1">法人の利用停止・完全削除（責任者）</p>
+          <p className="rounded-xl border border-line bg-surface p-3 text-[12px] leading-relaxed text-sub">この機能は表示されていません。原因: 環境変数 ORG_LIFECYCLE_CONTROL_ENABLED の値が「1」ではありません（{lifecycleFlagState()}）。値は半角の 1 だけが有効です（前後の空白・改行・true は無効）。設定後は再デプロイが必要です。</p>
+        </section>
+      ) : lifecycle.ok ? <OrgLifecyclePanel data={lifecycle.data} /> : (
+        <section className="mt-8" aria-label="法人の利用停止・削除" data-testid="org-lifecycle-diagnostic">
+          <p className="eyebrow mb-1">法人の利用停止・完全削除（責任者）</p>
+          <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-[12px] leading-relaxed text-red-800">利用停止・削除の情報を読み込めないため、操作を表示できません。原因: {lifecycleFailureText(lifecycle)}</p>
+        </section>
+      )}
       {nameControl && stores !== null && (
         <section className="mt-8" aria-label="名称の管理">
           <p className="eyebrow mb-1">名称の管理（責任者）</p>

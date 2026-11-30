@@ -49,13 +49,35 @@ const LABELS: Record<string, string> = {
 export const tableLabel = (t: string) => LABELS[t] ?? t;
 
 type Rpc = Pick<SupabaseClient, "rpc">;
-export type LoadedLifecycle = { ok: true; data: Lifecycle } | { ok: false; reason: "forbidden" | "unavailable" | "error" };
+export type LifecycleFailure = { ok: false; reason: "forbidden" | "unavailable" | "error" | "shape"; code: string | null; detail: string };
+export type LoadedLifecycle = { ok: true; data: Lifecycle } | LifecycleFailure;
+const clip = (v: unknown) => String(v ?? "").slice(0, 300);
 export async function loadLifecycle(s: Rpc, orgId: string): Promise<LoadedLifecycle> {
   try {
     const { data, error } = await s.rpc("admin_org_lifecycle_get", { p_org: orgId });
-    if (error) return { ok: false, reason: error.code === "PGRST202" || error.code === "42883" || /could not find the function|does not exist/.test(error.message) ? "unavailable" : /not found|permission denied/.test(error.message) ? "forbidden" : "error" };
-    return isLifecycle(data) ? { ok: true, data } : { ok: false, reason: "error" };
-  } catch { return { ok: false, reason: "error" }; }
+    if (error) {
+      const reason = error.code === "PGRST202" || error.code === "42883" || /could not find the function|does not exist/.test(error.message) ? "unavailable" : /not found|permission denied/.test(error.message) ? "forbidden" : "error";
+      console.error("[org-lifecycle] admin_org_lifecycle_get failed", { reason, code: error.code, message: error.message });
+      return { ok: false, reason, code: error.code ?? null, detail: clip(error.message) };
+    }
+    if (!isLifecycle(data)) {
+      const keys = isObj(data) ? Object.keys(data).join(",") : typeof data;
+      console.error("[org-lifecycle] unexpected response shape", { keys });
+      return { ok: false, reason: "shape", code: null, detail: `想定外の形式の応答（項目: ${clip(keys)}）` };
+    }
+    return { ok: true, data };
+  } catch (e) {
+    console.error("[org-lifecycle] exception", e);
+    return { ok: false, reason: "error", code: null, detail: clip(e instanceof Error ? e.message : e) };
+  }
+}
+/** 画面に出す原因の説明（責任者向け。秘密情報は含めない）。 */
+export function lifecycleFailureText(f: LifecycleFailure): string {
+  const head = f.reason === "unavailable" ? "DB側の関数 admin_org_lifecycle_get が見つかりません（0130が未適用、またはAPIのスキーマキャッシュが古い可能性）。"
+    : f.reason === "forbidden" ? "DBが権限なしと判断しました（運営担当者・責任者として認識されていない、または対象の法人が見つかりません）。"
+    : f.reason === "shape" ? "DBの応答が画面の想定と一致しません。"
+    : "DBの読み取りでエラーが発生しました。";
+  return `${head}${f.code ? `［コード ${f.code}］` : ""}${f.detail ? ` ${f.detail}` : ""}`;
 }
 /** サロン側: 停止中かどうか（0130未適用・失敗時は null＝表示しない。強制はDB側で行われる）。 */
 export async function loadSuspension(s: Rpc, orgId: string): Promise<{ suspended: boolean; since: string | null } | null> {

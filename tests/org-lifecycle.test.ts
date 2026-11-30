@@ -61,3 +61,27 @@ test("操作後は両方の会社詳細を再読み込みする・本人確認�
   assert.match(l, /\/admin\/salons\/\$\{g\.orgId\}/); assert.match(n, /\/admin\/salons\/\$\{orgId\}/);
   assert.match(l, /verifyOwnPassword/); assert.match(l, /isPlatformAdmin\(supabase\)/); assert.match(n, /verifyOwnPassword/); assert.match(n, /isPlatformAdmin\(supabase\)/);
 });
+
+import { loadLifecycle, lifecycleFailureText } from "../lib/org/lifecycle";
+import { readFileSync as rf } from "node:fs";
+test("loadLifecycle: 失敗は理由・コード・メッセージを返し、無言で捨てない", async () => {
+  const origErr = console.error; console.error = () => {};
+  try {
+    const mk = (r: unknown) => ({ rpc: async () => r }) as never;
+    const a = await loadLifecycle(mk({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }), "o");
+    assert.ok(!a.ok && a.reason === "unavailable" && a.code === "PGRST202" && /スキーマキャッシュ/.test(lifecycleFailureText(a)));
+    const b = await loadLifecycle(mk({ data: null, error: { code: "P0001", message: "not found" } }), "o");
+    assert.ok(!b.ok && b.reason === "forbidden");
+    const c = await loadLifecycle(mk({ data: null, error: { code: "42P01", message: 'relation "x" does not exist' } }), "o");
+    assert.ok(!c.ok && c.reason === "unavailable");
+    const d = await loadLifecycle(mk({ data: { name: "x" }, error: null }), "o");
+    assert.ok(!d.ok && d.reason === "shape" && /name/.test(d.detail));
+  } finally { console.error = origErr; }
+});
+test("OrgOperations: フラグオフ・読み込み失敗でも無言で非表示にしない", () => {
+  const src = rf("components/admin/org-operations.tsx", "utf8");
+  assert.match(src, /lifecycle === null \?/);
+  assert.match(src, /ORG_LIFECYCLE_CONTROL_ENABLED の値が「1」ではありません/);
+  assert.match(src, /lifecycleFailureText\(lifecycle\)/);
+  assert.doesNotMatch(src, /lifecycle\?\.ok === true && /);
+});
