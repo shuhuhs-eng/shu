@@ -33,3 +33,8 @@ export type PaymentIssues = { unresolved_count: number; unattributed_count: numb
 export const loadPaymentIssues = (s: Rpc, org: string) => rpc<PaymentIssues>(s, "admin_scout_payment_issues", { p_org: org }, (v): v is PaymentIssues => isObj(v) && typeof v.unresolved_count === "number");
 export const loadCampaigns = (s: Rpc) => rpc<Campaign[]>(s, "admin_scout_campaigns_list", {}, (v): v is Campaign[] => Array.isArray(v));
 export const loadSettings = (s: Rpc): Promise<Loaded<BillingSetting[]>> => listSettings(s);
+
+// 送信方式の切替（0123・提案・未適用）。未適用のDBでは reason="unavailable" になる。
+import { isHistory, isStatus, type SendModeHistoryRow, type SendModeStatus } from "@/lib/scouts/send-mode";
+export const loadSendModeStatus = (s: Rpc) => rpc<SendModeStatus>(s, "admin_scout_send_mode_status", {}, isStatus);
+export const loadSendModeHistory = (s: Rpc, limit = 30) => rpc<SendModeHistoryRow[]>(s, "admin_scout_send_mode_history", { p_limit: limit }, isHistory);
