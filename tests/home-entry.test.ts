@@ -174,3 +174,10 @@ test("紹介文の折り返し: 意味のまとまりごとに分け、3段落�
   ]);
   assert.match(body, /space-y-4/);
 });
+
+test("紹介文は、スマホでもPC・タブレットでも中央揃え（左揃えに戻さない）", () => {
+  const h = src("app/page.tsx");
+  const st = h.lastIndexOf("<div", h.indexOf('data-testid="about-body"'));
+  const tag = h.slice(st, h.indexOf(">", st));
+  assert.ok(/\btext-center\b/.test(tag) && !/text-left/.test(tag));
+});
