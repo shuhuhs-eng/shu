@@ -109,7 +109,7 @@ test("直接メッセージの停止: 新規の開始・送信は無く、履歴
   assert.match(src("components/conversations/conversation-thread.tsx"), /DIRECT_MESSAGING_STOPPED_NOTE/);
 });
 
-test("オファーの補足メッセージ: 運営の確認（承認・修正・差し戻し）。金額・条件は対象外", async () => {
+test("オファーの自由記入文（補足メッセージ・成果条件の文）: 運営の確認（承認・修正・差し戻し）。金額は対象外", async () => {
   reset(); env.data = [{ offer_id: U(1), status: "pending", store_name: "店", stylist_public_name: "美", pending_text: "文", shown_text: null, created_at: "t", reviewed_at: null }];
   const l = await OA.listOfferMessages("pending");
   assert.equal(l.ok, true); assert.deepEqual(env.calls[0], { name: "admin_list_offer_messages", args: { p_status: "pending" } });
@@ -118,16 +118,19 @@ test("オファーの補足メッセージ: 運営の確認（承認・修正・
   reset();
   const ap = await OA.reviewOfferMessage({ offerId: U(1), decision: "approve", text: "直した文", note: "調整" });
   assert.equal(ap.success, true);
-  assert.deepEqual((env.calls[0] as Call).args, { p_offer_id: U(1), p_decision: "approve", p_text: "直した文", p_note: "調整" });
-  reset(); await OA.reviewOfferMessage({ offerId: U(1), decision: "reject", text: "無視される", note: null });
+  assert.deepEqual((env.calls[0] as Call).args, { p_offer_id: U(1), p_decision: "approve", p_text: "直した文", p_note: "調整", p_condition_text: null });
+  reset(); await OA.reviewOfferMessage({ offerId: U(1), decision: "approve", text: null, conditionText: "月売上100万円以上", note: null });
+  assert.equal((env.calls[0] as Call).args.p_condition_text, "月売上100万円以上", "成果条件の文も直して承認できる");
+  reset(); await OA.reviewOfferMessage({ offerId: U(1), decision: "reject", text: "無視される", conditionText: "無視される", note: null });
   assert.equal((env.calls[0] as Call).args.p_text, null, "差し戻しでは文面を送らない");
+  assert.equal((env.calls[0] as Call).args.p_condition_text, null);
   reset(); const long = await OA.reviewOfferMessage({ offerId: U(1), decision: "approve", text: "あ".repeat(501), note: null });
   assert.equal(long.success, false); assert.equal(env.calls.length, 0);
   const page = src("app/admin/offer-messages/page.tsx");
-  assert.match(page, /requireAdminOperator/); assert.match(page, /金額・条件はこの確認の対象ではなく/);
+  assert.match(page, /requireAdminOperator/); assert.match(page, /金額（保証額・成果加算額・保証期間）はこの確認の対象ではなく/); assert.match(page, /成果条件の文/);
   assert.match(src("lib/admin/staff-menu.ts"), /\/admin\/offer-messages/); assert.match(src("components/admin/admin-nav.tsx"), /\/admin\/offer-messages/);
-  assert.match(src("app/salon/stores/[storeId]/offers/page.tsx"), /運営が確認中/);
-  assert.match(src("components/salary-offers/salon-offer-form.tsx"), /運営が確認したあとに美容師へ表示/);
+  assert.match(src("app/salon/stores/[storeId]/offers/page.tsx"), /成果条件の文は運営が確認中/);
+  assert.match(src("components/salary-offers/salon-offer-form.tsx"), /成果条件の文は、運営が確認したあとに美容師へ表示/);
 });
 
 test("運営への通知: メールの種類が定義され、本文に個人名・店舗名を入れない", () => {
@@ -141,5 +144,5 @@ test("運営への通知: メールの種類が定義され、本文に個人名
 
 test("マニュアル: 3種類の希望・運営への通知・件数・料金（面接なし）・補足確認を記載", () => {
   const m = src("lib/admin/manual-content.ts");
-  for (const k of ["サロン見学をしたい", "体験入店をしたい", "面接をしたい", "まず運営に届き", "新規希望（未受付）", "サロンの回答待ち", "日程調整中", "実施確認待ち", "請求待ち", "面接のみでは料金は発生しません", "オファーの補足確認", "/admin/offer-messages"]) assert.ok(m.includes(k), k);
+  for (const k of ["サロン見学をしたい", "体験入店をしたい", "面接をしたい", "まず運営に届き", "新規希望（未受付）", "サロンの回答待ち", "日程調整中", "実施確認待ち", "請求待ち", "面接のみでは料金は発生しません", "オファーの補足確認", "成果条件の文", "運営が確認中です", "/admin/offer-messages"]) assert.ok(m.includes(k), k);
 });
