@@ -10,6 +10,7 @@ const ITEMS = [
   { href: "/admin/salons", label: "会社・店舗" },
   { href: "/admin/stylists", label: "美容師" },
   { href: "/admin/messages", label: "連絡" },
+  { href: "/admin/conversation-reports", label: "メッセージの通報" },
   { href: "/admin/interviews", label: "面接・進捗" },
   { href: "/admin/visit-requests", label: "見学・体験入店" },
   { href: "/admin/interests", label: "直接希望（見学・体験入店）" },

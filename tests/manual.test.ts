@@ -5,9 +5,9 @@ import { MANUAL_SECTIONS } from "../lib/admin/manual-content";
 import { STAFF_MENU } from "../lib/admin/staff-menu";
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
-test("運営マニュアル: 全16項目・内部リンクのみ・外部スクリプトなし", () => {
-  assert.equal(MANUAL_SECTIONS.length, 16);
-  assert.equal(new Set(MANUAL_SECTIONS.map((s) => s.id)).size, 16);
+test("運営マニュアル: 全17項目・内部リンクのみ・外部スクリプトなし", () => {
+  assert.equal(MANUAL_SECTIONS.length, 17);
+  assert.equal(new Set(MANUAL_SECTIONS.map((s) => s.id)).size, 17);
   for (const s of MANUAL_SECTIONS) {
     assert.doesNotMatch(s.html, /<script|onclick|onerror|javascript:/i, s.id);
     assert.doesNotMatch(s.html, /beautyreach\.jp/, s.id);

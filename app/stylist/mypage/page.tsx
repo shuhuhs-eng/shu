@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { MessageEntry } from "@/components/conversations/message-entry";
+import { loadUnreadCount } from "@/lib/conversations/load";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
@@ -63,6 +65,8 @@ export default async function StylistMyPage({ searchParams }: { searchParams?: P
   if (!user) {
     redirect("/login?next=/stylist/mypage");
   }
+  // メッセージの未読会話数（取得できなければ数を出さない）。
+  const conversationUnread = await loadUnreadCount(supabase);
 
   // 0071の区分（学生・新卒）と「現在の診断」。表・列が無い（0071未適用）ときは従来の表示のまま。
   // 現在の診断が学生・新卒なら、過去の経験者診断（才能グラフ・経験分析・AI解説）を現在の結果として出さない。
@@ -385,6 +389,10 @@ export default async function StylistMyPage({ searchParams }: { searchParams?: P
       </div>
 
       {/* ★届いたスカウト／オファー。店舗単位の専用画面への導線と件数。 */}
+      <div className="mt-4">
+        <MessageEntry href="/stylist/conversations" unread={conversationUnread} description="サロンとのメッセージ（無料）" />
+      </div>
+
       <Link href="/messages" className="mt-4 flex w-full items-center justify-center rounded-full border border-line bg-surface px-6 py-3.5 text-[14px] font-semibold text-ink">
         運営からの連絡
       </Link>

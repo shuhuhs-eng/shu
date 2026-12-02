@@ -30,6 +30,7 @@ const TYPE_LABELS: Record<string, string> = {
   hiring_hired: "採用",
   hiring_declined_by_stylist: "選考の辞退",
   message_received: "連絡",
+  conversation_message: "メッセージ",
 };
 
 /**
@@ -75,6 +76,8 @@ function targetHref(notification: NotificationRow, role: "stylist" | "salon"): s
     case "evidence_verified":
     case "evidence_rejected":
       return "/stylist/match-profile#evidence";
+    case "conversation_message":
+      return role === "stylist" ? "/stylist/conversations" : "/salon/conversations";
     case "scout_received":
       return role === "stylist" ? "/stylist/scouts" : "/salon/mypage";
     case "scout_responded":

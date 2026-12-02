@@ -1,5 +1,7 @@
 import { OVERVIEW_MAX_STORES } from "@/lib/salon/overview";
 import Link from "next/link";
+import { MessageEntry } from "@/components/conversations/message-entry";
+import { loadUnreadCount } from "@/lib/conversations/load";
 import { formatExperienceInline } from "@/lib/profile/experience-years";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -43,6 +45,8 @@ export default async function SalonMyPage({ searchParams }: { searchParams?: Pro
   if (!(await hasCompletedRole(supabase, user.id, "salon"))) {
     redirect("/onboarding/salon");
   }
+  // メッセージの未読会話数（取得できなければ数を出さない）。
+  const conversationUnread = await loadUnreadCount(supabase);
 
   // ★サロン専用AI（salon_culture_ai_outputs、0012_salon_culture_ai_outputs.sql）
   // を取得する。diagnosis_ai_outputs（美容師向けAI・旧サロン向け誤生成AI）
@@ -306,6 +310,9 @@ export default async function SalonMyPage({ searchParams }: { searchParams?: Pro
       {/* ★スカウト機能Ver.1への導線。/stylist/salonsの「サロンを探す」導線に
           対称する形で追加。既存セクション（サロン概要・興味を持ってくれた
           美容師）の間には一切変更を加えていない。 */}
+      <div className="mt-4">
+        <MessageEntry href="/salon/conversations" unread={conversationUnread} description="美容師とのメッセージ（無料）" />
+      </div>
       <Link
         href="/messages"
         className="mt-4 flex w-full items-center justify-center rounded-full border border-line bg-surface px-6 py-3.5 text-[14px] font-semibold text-ink"

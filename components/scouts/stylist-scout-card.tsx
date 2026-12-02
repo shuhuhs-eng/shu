@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { markScoutRead, respondScout } from "@/lib/scouts/actions";
-import { SCOUT_RESPONSE_LABELS } from "@/lib/scouts/options";
+import { SCOUT_RESPONSE_LABELS, isPositiveScoutResponse } from "@/lib/scouts/options";
+import { StartConversationButton } from "@/components/conversations/start-conversation-button";
 import type { Database } from "@/types/database";
 
 type Scout = Database["public"]["Tables"]["scouts"]["Row"];
@@ -161,6 +162,11 @@ export function StylistScoutCard({ scout, salonName, history, storeId = null, ar
               {current.response_message && <span className="mt-1 block font-normal text-charcoal">{current.response_message}</span>}
             </p>
           )}
+          {(() => {
+            // 前向きな返信（過去分を含む）からメッセージを始められる。自動では作らない・無料・スカウト枠は消費しない。
+            const src = [current, ...history].find((x) => isPositiveScoutResponse(x.response_status) && x.store_id);
+            return src ? <StartConversationButton origin="scout" sourceId={src.id} label="メッセージを送る" /> : null;
+          })()}
           {msg && <p className="mt-2 text-[11px] text-charcoal">{msg}</p>}
         </>
       )}
