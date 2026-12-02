@@ -146,3 +146,16 @@ test("マニュアル: 3種類の希望・運営への通知・件数・料金�
   const m = src("lib/admin/manual-content.ts");
   for (const k of ["サロン見学をしたい", "体験入店をしたい", "面接をしたい", "まず運営に届き", "新規希望（未受付）", "サロンの回答待ち", "日程調整中", "実施確認待ち", "請求待ち", "面接のみでは料金は発生しません", "オファーの補足確認", "成果条件の文", "運営が確認中です", "/admin/offer-messages"]) assert.ok(m.includes(k), k);
 });
+
+// ---- 0136: 希望・オファー送信時の通知（定型文・個人情報なし）----
+import { renderMail as renderMail0136, NOTICE_KEYS as KEYS0136 } from "../lib/email/templates";
+test("0136: 面接・運営向けオファーの通知メールがあり、相手側は定型文で個人名・金額・自由記入を含まない", () => {
+  for (const k of ["interest_interview", "scout_reply_interview", "ops_offer"]) assert.ok((KEYS0136 as readonly string[]).includes(k), k);
+  for (const k of ["interest_visit", "interest_trial", "interest_interview", "scout_reply_visit", "scout_reply_trial", "scout_reply_interview"]) {
+    const m = renderMail0136(k, "https://example.test/x")!;
+    assert.ok(m.text.includes("運営からご連絡いたします。"), k);
+    assert.ok(!/円|@|0[0-9]{1,3}-/.test(m.text), k);
+  }
+  const o = renderMail0136("ops_offer", "https://example.test/admin")!;
+  assert.ok(!/円|万/.test(o.text) && o.subject.includes("【運営】"));
+});

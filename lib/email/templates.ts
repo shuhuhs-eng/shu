@@ -6,12 +6,12 @@
  * キーは DB の email_template_keys() と一致させる（テストで確認）。cancel_ 付きは訂正連絡用。
  */
 export const NOTICE_KEYS = [
-  "interest_visit", "interest_trial", "interest_generic",
-  "scout_received", "scout_reply_visit", "scout_reply_trial", "scout_reply_other",
+  "interest_visit", "interest_trial", "interest_interview", "interest_generic",
+  "scout_received", "scout_reply_visit", "scout_reply_trial", "scout_reply_interview", "scout_reply_other",
   "hiring_interview", "hiring_interview_changed", "hiring_update",
   "message_received", "message_reply_received",
   "offer_update", "evidence_update", "age_disclosure_update", "action_required",
-  "ops_visit_request",
+  "ops_visit_request", "ops_offer",
 ] as const;
 export type NoticeKey = (typeof NOTICE_KEYS)[number];
 
@@ -19,12 +19,14 @@ type Body = { subject: string; lines: string[]; cta: string };
 const FOOT = "このメールに心当たりがない場合や、通知の受け取りを止めたい場合は、サービスの画面からお問い合わせください。";
 
 const NOTICE: Record<NoticeKey, Body> = {
-  interest_visit: { subject: "【Beauty Reach】店舗の詳細から「見学を希望する」が届きました", lines: ["店舗の詳細ページから、見学を希望する連絡が届きました。", "日程や参加はまだ確定していません。内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
-  interest_trial: { subject: "【Beauty Reach】店舗の詳細から「体験入店を希望する」が届きました", lines: ["店舗の詳細ページから、体験入店を希望する連絡が届きました。", "日程や参加はまだ確定していません。内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
+  interest_visit: { subject: "【Beauty Reach】サロン見学の希望が届きました", lines: ["美容師からサロン見学の希望が届きました。運営からご連絡いたします。", "日程や参加はまだ確定していません。日程の調整・ご回答は運営を通じて行います。内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
+  interest_trial: { subject: "【Beauty Reach】体験入店の希望が届きました", lines: ["美容師から体験入店の希望が届きました。運営からご連絡いたします。", "日程や参加はまだ確定していません。日程の調整・ご回答は運営を通じて行います。内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
+  interest_interview: { subject: "【Beauty Reach】面接の希望が届きました", lines: ["美容師から面接の希望が届きました。運営からご連絡いたします。", "日程や参加はまだ確定していません。日程の調整・ご回答は運営を通じて行います。内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
   interest_generic: { subject: "【Beauty Reach】店舗への希望が届きました", lines: ["店舗の詳細ページから、希望の連絡が届きました。", "内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
   scout_received: { subject: "【Beauty Reach】新しいスカウトが届いています", lines: ["サロンからスカウトが届きました。", "内容の確認と返信は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
-  scout_reply_visit: { subject: "【Beauty Reach】スカウトへの返信（見学の希望）が届きました", lines: ["送ったスカウトに、見学を希望する返信が届きました。", "日程や参加はまだ確定していません。内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
-  scout_reply_trial: { subject: "【Beauty Reach】スカウトへの返信（体験入店の希望）が届きました", lines: ["送ったスカウトに、体験入店を希望する返信が届きました。", "日程や参加はまだ確定していません。内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
+  scout_reply_visit: { subject: "【Beauty Reach】スカウトへの返信（見学の希望）が届きました", lines: ["美容師からサロン見学の希望が届きました。運営からご連絡いたします。", "日程や参加はまだ確定していません。日程の調整・ご回答は運営を通じて行います。内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
+  scout_reply_trial: { subject: "【Beauty Reach】スカウトへの返信（体験入店の希望）が届きました", lines: ["美容師から体験入店の希望が届きました。運営からご連絡いたします。", "日程や参加はまだ確定していません。日程の調整・ご回答は運営を通じて行います。内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
+  scout_reply_interview: { subject: "【Beauty Reach】スカウトへの返信（面接の希望）が届きました", lines: ["美容師から面接の希望が届きました。運営からご連絡いたします。", "日程や参加はまだ確定していません。日程の調整・ご回答は運営を通じて行います。内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
   scout_reply_other: { subject: "【Beauty Reach】スカウトへの返信が届きました", lines: ["送ったスカウトに返信が届きました。", "内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
   hiring_interview: { subject: "【Beauty Reach】面接に関するお知らせがあります", lines: ["面接に関するお知らせが届いています。", "詳細の確認と必要な操作は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
   hiring_interview_changed: { subject: "【Beauty Reach】面接の日程に変更があります", lines: ["面接の日程に関するお知らせが届いています。", "詳細の確認と必要な操作は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
@@ -38,12 +40,15 @@ const NOTICE: Record<NoticeKey, Body> = {
   age_disclosure_update: { subject: "【Beauty Reach】画面に連絡があります", lines: ["Beauty Reach の画面に連絡があります。", "内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
   // 運営向け（0135）: 見学・体験入店・面接の希望が届いた。個人名・店舗名・種類は書かない。
   ops_visit_request: { subject: "【Beauty Reach】【運営】新しい希望が届いています", lines: ["見学・体験入店・面接の新しい希望が届いています。", "内容の確認とサロンへの連絡は、運営画面の受付一覧から行えます。"], cta: "受付一覧を開く" },
+  // オファー送信（0136）: 運営向け。金額・自由記入文・店舗名は書かない。
+  ops_offer: { subject: "【Beauty Reach】【運営】オファーが送信されました", lines: ["サロンから美容師へオファーが送信されました。自由記入文がある場合は確認待ちに入っています。", "内容の確認は、運営画面のオファー文面の確認から行えます。"], cta: "確認待ちを開く" },
   action_required: { subject: "【Beauty Reach】画面に確認が必要な連絡があります", lines: ["Beauty Reach の画面に、確認が必要な連絡があります。", "内容の確認と必要な操作は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
 };
 
 const CANCEL_KIND: Partial<Record<NoticeKey, string>> = {
   interest_visit: "「見学を希望する」",
   interest_trial: "「体験入店を希望する」",
+  interest_interview: "「面接を希望する」",
   interest_generic: "店舗への希望",
 };
 

@@ -23,13 +23,13 @@ test("全ての通知メールの文面: 固定文＋リンクだけ。確定を
 });
 
 test("見学・体験入店の希望メールは「日程や参加はまだ確定していません」と明記する", () => {
-  for (const k of ["interest_visit", "interest_trial", "scout_reply_visit", "scout_reply_trial"] as const) {
+  for (const k of ["interest_visit", "interest_trial", "interest_interview", "scout_reply_visit", "scout_reply_trial", "scout_reply_interview"] as const) {
     assert.ok(renderMail(k, LINK)!.text.includes("まだ確定していません"), k);
   }
 });
 
 test("取消の訂正連絡: 直接希望のみ。希望が取り消されたことと、調整中・確定済みの日程は運営へ確認する旨を伝え、元の通知の日時を添える", () => {
-  for (const k of ["interest_visit", "interest_trial", "interest_generic"]) {
+  for (const k of ["interest_visit", "interest_trial", "interest_interview", "interest_generic"]) {
     const m = renderMail(`cancel_${k}`, LINK, { notifiedAt: "2026-11-20T01:30:00Z" })!;
     assert.ok(m.text.includes("希望が取り消されました"));
     assert.ok(m.text.includes("調整中・確定済みの日程がある場合は、運営へご確認ください"));
@@ -62,7 +62,7 @@ test("リンク: 相対パスのみ許可。外部URL・プロトコル相対・
 test("DBのテンプレートキー一覧（0100の email_template_keys() から生成した固定データ）と、アプリの文面が過不足なく対応する", () => {
   const fx = JSON.parse(readFileSync(path.join(process.cwd(), "tests/fixtures/email-template-keys.json"), "utf8")) as { keys: string[] };
   const dbKeys = [...fx.keys].sort();
-  const appKeys = [...NOTICE_KEYS.map(String), "cancel_interest_visit", "cancel_interest_trial", "cancel_interest_generic"].sort();
+  const appKeys = [...NOTICE_KEYS.map(String), "cancel_interest_visit", "cancel_interest_trial", "cancel_interest_interview", "cancel_interest_generic"].sort();
   assert.deepEqual(dbKeys, appKeys);
   for (const k of dbKeys) assert.ok(renderMail(k, LINK), `${k} は文面を作れる`);
 });
