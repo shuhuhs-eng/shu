@@ -13,6 +13,7 @@ const ITEMS = [
   { href: "/admin/conversation-reports", label: "メッセージの通報" },
   { href: "/admin/interviews", label: "面接・進捗" },
   { href: "/admin/visit-requests", label: "見学・体験入店・面接" },
+  { href: "/admin/party-reports", label: "実施確認（回答の照合）" },
   { href: "/admin/offer-messages", label: "オファーの補足確認" },
   { href: "/admin/interests", label: "直接希望" },
   { href: "/admin/email-outbox", label: "通知メール" },

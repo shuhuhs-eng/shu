@@ -1,5 +1,5 @@
 {
- "source": "0100 email_template_keys() + 0135 (ops_visit_request) + 0136 (interview/ops_offer)",
+ "source": "0100 email_template_keys() + 0135 (ops_visit_request) + 0136 (interview/ops_offer) + 0137 (report_request/ops_report)",
  "keys": [
   "action_required",
   "age_disclosure_update",
@@ -19,7 +19,9 @@
   "message_reply_received",
   "offer_update",
   "ops_offer",
+  "ops_report",
   "ops_visit_request",
+  "report_request",
   "scout_received",
   "scout_reply_interview",
   "scout_reply_other",

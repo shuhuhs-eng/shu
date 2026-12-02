@@ -1,0 +1,19 @@
+{
+ "implementation": [
+  "held",
+  "not_held",
+  "postponed",
+  "declined"
+ ],
+ "offer": [
+  "offered",
+  "declined",
+  "undecided"
+ ],
+ "joined": [
+  "joined",
+  "not_joined",
+  "postponed",
+  "declined"
+ ]
+}

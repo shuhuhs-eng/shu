@@ -4,6 +4,8 @@ import { loadUnreadCount } from "@/lib/conversations/load";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { listMyPartyReports } from "@/lib/party-reports/actions";
+import { MyPartyReports } from "@/components/party-reports/my-party-reports";
 import { GUEST_NOT_CARRIED_NOTICE_COOKIE } from "@/lib/diagnosis-handoff/constants";
 import { hasCompletedRole } from "@/lib/auth/user-roles";
 import { areaSearchV2Enabled } from "@/lib/area/feature-flag";
@@ -61,6 +63,7 @@ export default async function StylistMyPage({ searchParams }: { searchParams?: P
     data: { user },
   } = await supabase.auth.getUser();
   const perfAuthDone = nowMs();
+  const partyReports = user ? await listMyPartyReports() : null;
 
   if (!user) {
     redirect("/login?next=/stylist/mypage");
@@ -246,6 +249,9 @@ export default async function StylistMyPage({ searchParams }: { searchParams?: P
       </div>
 
       {!showNewStylistDesign && <h1 className="mt-5 font-serif text-2xl font-bold text-ink">マイページ</h1>}
+
+      {/* 実施結果のご確認（0137）。確認の依頼がある間だけ表示。取得できないときは何も出さない（0137未適用など）。 */}
+      {partyReports && partyReports.length > 0 && <MyPartyReports reports={partyReports} />}
 
       {/* 生年月日の登録と年齢の表示方法の選択が済むまで、サロン向けの一覧には表示されない。ログインや他の機能は妨げず、入力を案内する。
           読み込めない場合（未対応のDB・通信エラー）は案内を出さない（誤って「未登録」と伝えない）。 */}

@@ -6,6 +6,9 @@ import { CLOSED_REASON_LABELS, CONFIRM_LABELS, ENTRANCE_LABELS, KIND_LABELS, SAL
 import { fmtJst, linkCls, OpsError, PageHead } from "@/components/admin/operations-ui";
 import { VisitRequestPanel } from "@/components/admin/visit-request-panel";
 import { VisitCoordinationPanel } from "@/components/admin/visit-coordination-panel";
+import { listPartyReports } from "@/lib/party-reports/actions";
+import { ADMIN_STATE_LABELS, RESULT_LABELS } from "@/lib/party-reports/shared";
+import { AdminPartyReportActions } from "@/components/party-reports/admin-party-report-actions";
 import { WorkLogList } from "@/components/admin/work-log-list";
 import { VisitFeePanel, type FeeView } from "@/components/admin/visit-fee-panel";
 import { visitFeeEnabled } from "@/lib/billing/visit-fee-flag";
@@ -42,6 +45,9 @@ export default async function AdminVisitRequestDetail({ params }: Props) {
     const r = await (supabase as unknown as { rpc: (f: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> }).rpc("admin_visit_fee_get", { p_occurrence_id: d.occurrence_id });
     if (r.error) feeError = true; else fee = (r.data as FeeView | null) ?? null;
   }
+  // 美容師・サロンのマイページからの回答（0137）。取得できないとき（0137未適用など）は何も出さない。
+  const reportsRes = await listPartyReports("all");
+  const report = reportsRes.ok ? reportsRes.rows.find((x) => x.request_id === d.id && x.milestone === "implementation") : undefined;
   return (
     <main className="mx-auto max-w-[900px] px-5 py-10">
       <Link href="/admin/visit-requests" className="text-[12px] text-sub underline">受付一覧へ</Link>
@@ -58,6 +64,14 @@ export default async function AdminVisitRequestDetail({ params }: Props) {
       <div className="mt-3 flex flex-wrap gap-2">
         <Link href={`/admin/stylists/${d.stylist_user_id}`} className={linkCls}>美容師の詳細</Link>
       </div>
+      {report && (
+        <section className="mt-4 rounded-2xl border border-line bg-surface p-4" aria-label="美容師・サロンの回答">
+          <h2 className="text-[14px] font-semibold text-ink">美容師・サロンの回答（マイページ）</h2>
+          <p className="mt-1 text-[12.5px] text-charcoal">状態: <b className={report.state === "mismatch" ? "text-[#8A2E2E]" : "text-ink"}>{ADMIN_STATE_LABELS[report.state]}</b> ／ サロン: <b>{report.salon_result ? RESULT_LABELS[report.salon_result] : "未回答"}</b> ／ 美容師: <b>{report.stylist_result ? RESULT_LABELS[report.stylist_result] : "未回答"}</b></p>
+          {report.state === "mismatch" && <p role="alert" className="mt-1 text-[12.5px] font-semibold text-[#8A2E2E]">回答が一致しません（要確認）。解消するまで請求候補は作られません。</p>}
+          <AdminPartyReportActions row={report} />
+        </section>
+      )}
       <VisitCoordinationPanel key={`${d.updated_at}:${d.salon_notified_at ?? ""}:${d.salon_responded_at ?? ""}:${d.scheduled_time ?? ""}:${d.schedule_notified_at ?? ""}:${(d.slots ?? []).length}`} d={d} stylistName={stylistName} storeName={storeName} />
       <VisitRequestPanel key={d.updated_at} d={d} mergeCandidates={mergeCandidates} meId={user.id} assignees={opsRes.ok ? assigneeOptions(ops, d.assigned_admin_id) : null} />
       {fee && <VisitFeePanel fee={fee} />}

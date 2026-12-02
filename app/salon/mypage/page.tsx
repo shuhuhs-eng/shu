@@ -5,6 +5,8 @@ import { loadUnreadCount } from "@/lib/conversations/load";
 import { formatExperienceInline } from "@/lib/profile/experience-years";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { listMyPartyReports } from "@/lib/party-reports/actions";
+import { MyPartyReports } from "@/components/party-reports/my-party-reports";
 import { hasCompletedRole } from "@/lib/auth/user-roles";
 import { CultureRadarSection } from "@/components/salon-culture/culture-radar";
 import { SalonAiNarrative } from "@/components/salon-culture/salon-ai-narrative";
@@ -47,6 +49,8 @@ export default async function SalonMyPage({ searchParams }: { searchParams?: Pro
   }
   // メッセージの未読会話数（取得できなければ数を出さない）。
   const conversationUnread = await loadUnreadCount(supabase);
+  // 実施結果のご確認（0137）。取得できないときは何も出さない。
+  const partyReports = await listMyPartyReports();
 
   // ★サロン専用AI（salon_culture_ai_outputs、0012_salon_culture_ai_outputs.sql）
   // を取得する。diagnosis_ai_outputs（美容師向けAI・旧サロン向け誤生成AI）
@@ -335,6 +339,8 @@ export default async function SalonMyPage({ searchParams }: { searchParams?: Pro
       >
         会社・店舗管理
       </Link>
+
+      {partyReports && partyReports.length > 0 && <MyPartyReports reports={partyReports} />}
 
       <section id="interests" className="mt-6 rounded-2xl border border-line bg-surface p-6">
         <div className="flex items-center justify-between gap-3">
