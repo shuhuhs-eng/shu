@@ -4,10 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isAdminOperator } from "@/lib/admin/operator";
 import { crpc } from "@/lib/conversations/rpc";
-import {
-  REPORT_DETAIL_MAX, isUuid, parseConversationBody, salonConversationPath, stylistConversationPath,
-  type ConversationHeader,
-} from "@/lib/conversations/shared";
+import { DIRECT_MESSAGING_STOPPED_MESSAGE, REPORT_DETAIL_MAX, isUuid } from "@/lib/conversations/shared";
 
 /**
  * 双方向メッセージのサーバー処理（0134）。★無料: スカウト残高・台帳・請求は一切呼ばない。
@@ -23,30 +20,16 @@ export type StartResult = { ok: true; path: string } | { ok: false; error: strin
 const fail = (error: string) => ({ ok: false as const, error });
 const str = (fd: FormData, k: string) => { const v = fd.get(k); return typeof v === "string" ? v : ""; };
 
-/** 会話を開始（既にあれば既存を開く）。美容師の意思（前向きなスカウト返信／興味表示）がある場合だけDBが許可する。 */
-export async function startConversationAction(origin: "scout" | "interest", sourceId: string): Promise<StartResult> {
-  if ((origin !== "scout" && origin !== "interest") || !isUuid(sourceId)) return fail("画面を開き直してください。");
-  const supabase = await createClient();
-  const started = await crpc<string>(supabase, "start_conversation", { p_origin: origin, p_source_id: sourceId });
-  if (!started.ok) return fail(started.message);
-  const head = await crpc<ConversationHeader>(supabase, "get_conversation", { p_conversation_id: started.data });
-  if (!head.ok) return fail(head.message);
-  revalidatePath("/stylist/conversations"); revalidatePath("/salon/conversations");
-  return { ok: true, path: head.data.side === "stylist" ? stylistConversationPath(started.data) : salonConversationPath(head.data.store_id, started.data) };
+/**
+ * 0135: 美容師×サロンの直接メッセージは停止（DBの実行権限も取り消し済み）。新規の開始・送信は行わず、案内だけ返す。
+ * 過去の履歴の閲覧・既読・通報は引き続き使える。
+ */
+export async function startConversationAction(_origin: "scout" | "interest", _sourceId: string): Promise<StartResult> {
+  return fail(DIRECT_MESSAGING_STOPPED_MESSAGE);
 }
 
-export async function sendConversationMessageAction(fd: FormData): Promise<SendResult> {
-  const rid = str(fd, "rid"), conv = str(fd, "conversation_id");
-  if (!isUuid(rid) || !isUuid(conv)) return fail("画面を開き直してください。");
-  const body = parseConversationBody(str(fd, "body")); if (!body.ok) return fail(body.error);
-  const confirm = str(fd, "confirm_contact") === "1";
-  const supabase = await createClient();
-  const res = await crpc<{ sent: boolean; duplicate?: boolean; contact_warning?: boolean }>(supabase, "send_conversation_message", {
-    p_conversation_id: conv, p_body: body.value, p_request_id: rid, p_confirm_contact: confirm,
-  });
-  if (!res.ok) return fail(res.message);
-  if (!res.data.sent) return { ok: true, sent: false, contactWarning: true };
-  return { ok: true, sent: true, duplicate: !!res.data.duplicate };
+export async function sendConversationMessageAction(_fd: FormData): Promise<SendResult> {
+  return fail(DIRECT_MESSAGING_STOPPED_MESSAGE);
 }
 
 export async function markConversationReadAction(conversationId: string): Promise<SimpleResult> {

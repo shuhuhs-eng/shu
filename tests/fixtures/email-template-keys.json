@@ -1,5 +1,5 @@
 {
- "source": "0100 email_template_keys()",
+ "source": "0100 email_template_keys() + 0135 (ops_visit_request)",
  "keys": [
   "action_required",
   "age_disclosure_update",
@@ -16,6 +16,7 @@
   "message_received",
   "message_reply_received",
   "offer_update",
+  "ops_visit_request",
   "scout_received",
   "scout_reply_other",
   "scout_reply_trial",

@@ -109,11 +109,9 @@ export async function markScoutRead(
 const respondScoutSchema = z
   .object({
     scoutId: z.string().uuid(),
-    response: z.enum(["visit_requested", "trial_requested", "question", "considering", "declined"]),
+    response: z.enum(["visit_requested", "trial_requested", "interview_requested", "considering", "declined"]),
+    // 0135: 自由記入の返信文は受け付けない（サロンへの連絡は運営を介する）。互換のため項目だけ残し、常に null。
     responseMessage: z.string().trim().max(1000).nullable(),
-  })
-  .refine((v) => v.response !== "question" || (v.responseMessage != null && v.responseMessage.length > 0), {
-    message: "知りたい内容を入力してください。",
   });
 
 export async function respondScout(

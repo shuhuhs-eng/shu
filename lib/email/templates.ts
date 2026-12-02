@@ -11,6 +11,7 @@ export const NOTICE_KEYS = [
   "hiring_interview", "hiring_interview_changed", "hiring_update",
   "message_received", "message_reply_received",
   "offer_update", "evidence_update", "age_disclosure_update", "action_required",
+  "ops_visit_request",
 ] as const;
 export type NoticeKey = (typeof NOTICE_KEYS)[number];
 
@@ -35,6 +36,8 @@ const NOTICE: Record<NoticeKey, Body> = {
   offer_update: { subject: "【Beauty Reach】画面に連絡があります", lines: ["Beauty Reach の画面に連絡があります。", "内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
   evidence_update: { subject: "【Beauty Reach】画面に連絡があります", lines: ["Beauty Reach の画面に連絡があります。", "内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
   age_disclosure_update: { subject: "【Beauty Reach】画面に連絡があります", lines: ["Beauty Reach の画面に連絡があります。", "内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
+  // 運営向け（0135）: 見学・体験入店・面接の希望が届いた。個人名・店舗名・種類は書かない。
+  ops_visit_request: { subject: "【Beauty Reach】【運営】新しい希望が届いています", lines: ["見学・体験入店・面接の新しい希望が届いています。", "内容の確認とサロンへの連絡は、運営画面の受付一覧から行えます。"], cta: "受付一覧を開く" },
   action_required: { subject: "【Beauty Reach】画面に確認が必要な連絡があります", lines: ["Beauty Reach の画面に、確認が必要な連絡があります。", "内容の確認と必要な操作は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
 };
 

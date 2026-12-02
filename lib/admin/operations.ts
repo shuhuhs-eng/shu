@@ -60,7 +60,7 @@ export type InterestRow = {
   interest_id: string; created_at: string;
   stylist_user_id: string; stylist_public_name: string | null; stylist_full_name: string | null;
   store_id: string; store_name: string; organization_id: string; organization_name: string;
-  kind?: "visit" | "trial";
+  kind?: "visit" | "trial" | "interview";
   progress_state: InterestProgress; process_id: string | null; process_status: string | null; process_source: string | null;
 };
 export type InterestList = { as_of: string; total: number; legacy_rows_without_store: number; rows: InterestRow[] };
@@ -97,7 +97,7 @@ export function isInterestList(d: unknown): d is InterestList {
   if (!isObj(d) || !isCount(d.total) || !isCount(d.legacy_rows_without_store) || !Array.isArray(d.rows)) return false;
   return d.rows.every(
     (r) => isObj(r) && isStr(r.interest_id) && isStr(r.created_at) && isStr(r.stylist_user_id) && isStr(r.store_id) &&
-      (r.kind === undefined || r.kind === "visit" || r.kind === "trial") &&
+      (r.kind === undefined || r.kind === "visit" || r.kind === "trial" || r.kind === "interview") &&
       (r.progress_state === "not_created" || r.progress_state === "created"),
   );
 }

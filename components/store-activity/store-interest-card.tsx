@@ -10,7 +10,6 @@ import type { StoreReceivedInterest, StoreSalaryOffer } from "@/lib/store-activi
 import type { StoreAgeInfo } from "@/lib/age-disclosure/actions";
 import { AgeRequestControl } from "@/components/age-disclosure/age-request-control";
 import { formatAgeLabel } from "@/lib/profile/birth-date";
-import { StartConversationButton } from "@/components/conversations/start-conversation-button";
 
 type Props = {
   storeId: string;
@@ -83,7 +82,6 @@ export function StoreInterestCard({ storeId, interest, latestOffer, recruitingPa
       </div>
 
       {ageInfo && <AgeRequestControl storeId={storeId} stylistUserId={interest.stylist_user_id} status={ageInfo.age_request_status} recruitingPaused={recruitingPaused} canManage={canManage} />}
-      {canManage && !recruitingPaused && <StartConversationButton origin="interest" sourceId={interest.interest_id} label="メッセージを送る" />}
 
       {interest.desired_work_location && (
         <p className="mt-3 text-[12.5px] text-charcoal">希望勤務地: {interest.desired_work_location}</p>

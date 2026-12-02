@@ -8,7 +8,6 @@ import { StorePageShell } from "@/components/store-activity/store-page-shell";
 import { getStoreHiringProcesses } from "@/lib/hiring/actions";
 import { canManageStoreHiringHint } from "@/lib/hiring/permissions";
 import { getStoreRecruitingAccess } from "@/lib/contracts/recruiting-access-actions";
-import { StartConversationButton } from "@/components/conversations/start-conversation-button";
 import { AddCandidateButton } from "@/components/hiring/add-candidate-button";
 
 type Props = {
@@ -114,11 +113,6 @@ export default async function StoreScoutsPage({ params }: Props) {
                     {scout.response_message}
                   </p>
                 </div>
-              )}
-
-              {/* 前向きな返信なら、メッセージを始められる（無料・スカウト枠は消費しない）。開始の条件と権限はDBが確認する。 */}
-              {isPositiveScoutResponse(scout.response_status) && canShowAddHiring && !recruitingPaused && (
-                <StartConversationButton origin="scout" sourceId={scout.id} label="メッセージを送る" />
               )}
 
               {/* 前向きな返信（興味あり/質問あり）のスカウトだけ、採用進捗に追加できる。

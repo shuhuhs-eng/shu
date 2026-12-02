@@ -19,7 +19,7 @@ export default async function SalonConversationsPage() {
       <Link href="/salon/mypage" className="text-[13px] font-semibold text-sub underline">← マイページに戻る</Link>
       <p className="eyebrow mb-2 mt-5">メッセージ</p>
       <h1 className="font-serif text-2xl font-bold text-ink">美容師とのメッセージ</h1>
-      <p className="mt-2 text-[12.5px] leading-relaxed text-charcoal">美容師からの前向きなスカウト返信・見学や体験入店の希望をきっかけに、やり取りできます。無料で、スカウト枠は消費しません。美容師の返信がないまま送れるのは、1会話あたり1日3件までです。</p>
+      <p className="mt-2 text-[12.5px] leading-relaxed text-charcoal">美容師との直接のメッセージは停止しました。見学・体験入店・面接の連絡や日程調整は、運営が間に入って行います。以前のやり取りは、ここで閲覧のみできます。</p>
       {!list.ok ? <p role="alert" className="mt-8 rounded-2xl border border-line bg-surface p-6 text-center text-[13px] text-[#8A2E2E]">{list.message}</p>
         : <ConversationList showStore rows={list.data} titleOf={(r) => r.stylist_public_name ?? "美容師"} hrefOf={(r) => salonConversationPath(r.store_id!, r.conversation_id)} />}
       <p className="mt-6 text-[11.5px] leading-relaxed text-sub">新しく始めるには、各店舗の「見学を希望してくれた美容師」「スカウト履歴」から、前向きな返信・希望のある美容師を選んでください。</p>

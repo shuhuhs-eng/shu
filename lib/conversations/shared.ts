@@ -99,3 +99,8 @@ export function mapConversationError(message: string | null | undefined): string
 /** 会話画面の経路（通知・一覧・開始後の移動で共通）。 */
 export const stylistConversationPath = (id: string) => `/stylist/conversations/${id}`;
 export const salonConversationPath = (storeId: string, id: string) => `/salon/stores/${storeId}/conversations/${id}`;
+
+/** 0135: 直接メッセージの停止の案内（会話画面の下部に表示）。 */
+export const DIRECT_MESSAGING_STOPPED_NOTE = "直接のメッセージは停止しました。これは過去の履歴です（閲覧のみ）。見学・体験入店・面接のご連絡や日程調整は、運営が間に入って行います。";
+/** 0135: 開始・送信を試みたときの案内（サーバー処理が返す）。 */
+export const DIRECT_MESSAGING_STOPPED_MESSAGE = "直接のメッセージは停止しました。ご連絡や日程調整は、運営が間に入って行います。";

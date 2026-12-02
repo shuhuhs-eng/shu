@@ -20,7 +20,7 @@ export default async function StoreConversationsPage({ params }: Props) {
   if (error || !store) redirect("/salon/company");
   const list = await loadStoreConversations(supabase, storeId);
   return (
-    <StorePageShell storeId={storeId} storeName={store.store_name} eyebrow="メッセージ" description="この店舗の美容師とのメッセージです。無料で、スカウト枠は消費しません。">
+    <StorePageShell storeId={storeId} storeName={store.store_name} eyebrow="メッセージ" description="この店舗の美容師との過去のメッセージです（閲覧のみ）。今後の連絡は運営が間に入って行います。">
       {!list.ok ? <p role="alert" className="mt-8 rounded-2xl border border-line bg-surface p-6 text-center text-[13px] text-[#8A2E2E]">{list.message}</p>
         : <ConversationList rows={list.data} titleOf={(r) => r.stylist_public_name ?? "美容師"} hrefOf={(r) => salonConversationPath(storeId, r.conversation_id)} />}
     </StorePageShell>

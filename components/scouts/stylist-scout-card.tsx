@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { markScoutRead, respondScout } from "@/lib/scouts/actions";
 import { SCOUT_RESPONSE_LABELS, isPositiveScoutResponse } from "@/lib/scouts/options";
-import { StartConversationButton } from "@/components/conversations/start-conversation-button";
 import type { Database } from "@/types/database";
 
 type Scout = Database["public"]["Tables"]["scouts"]["Row"];
@@ -32,8 +31,7 @@ export function StylistScoutCard({ scout, salonName, history, storeId = null, ar
   const [current, setCurrent] = useState(scout);
   const [expanded, setExpanded] = useState(scout.read_status === "read");
   const [opening, setOpening] = useState(false);
-  const [step, setStep] = useState<"choice" | "visit_requested" | "trial_requested" | "question" | "considering" | "declined">("choice");
-  const [responseMessage, setResponseMessage] = useState("");
+  const [step, setStep] = useState<"choice" | "visit_requested" | "trial_requested" | "interview_requested" | "considering" | "declined">("choice");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -48,17 +46,17 @@ export function StylistScoutCard({ scout, salonName, history, storeId = null, ar
     setExpanded(true);
   }
 
-  async function answer(response: "visit_requested" | "trial_requested" | "question" | "considering" | "declined") {
+  async function answer(response: "visit_requested" | "trial_requested" | "interview_requested" | "considering" | "declined") {
     setBusy(true);
     setMsg(null);
     const r = await respondScout({
       scoutId: current.id,
       response,
-      responseMessage: response === "question" ? responseMessage.trim() || null : null,
+      responseMessage: null,
     });
     setBusy(false);
     if (r.success) {
-      setCurrent((c) => ({ ...c, response_status: response, response_message: response === "question" ? responseMessage.trim() || null : null }));
+      setCurrent((c) => ({ ...c, response_status: response, response_message: null }));
       setMsg("回答を送信しました。");
     } else {
       setMsg(r.error);
@@ -100,38 +98,29 @@ export function StylistScoutCard({ scout, salonName, history, storeId = null, ar
             <>
               {step === "choice" && (
                 <div className="mt-4 grid grid-cols-2 gap-2">
-                  {/* ★4択の視認性統一: どれか1つだけが過度に強調されないよう、
+                  {/* ★選択肢の視認性統一: どれか1つだけが過度に強調されないよう、
                       4ボタンとも同じ形(rounded-full・同じpy・同じborder太さ・
                       同じfont-weight・同じ文字サイズ)に揃え、色相だけを
                       意味に応じて変える(色までは完全に統一しない)。
                       「今回は見送る」もtext-subのような薄いトーンにはせず、
                       他の3つと同じ濃さの配色にして「押せそうに見えない」状態を
                       避けている。 */}
-                  <button disabled={busy} onClick={() => setStep("visit_requested")} className="rounded-full border border-[#285B45]/30 bg-[#EAF3EC] py-2.5 text-[12px] font-bold text-[#1F5A3F]">見学を希望する</button>
-                  <button disabled={busy} onClick={() => setStep("trial_requested")} className="rounded-full border border-[#285B45]/30 bg-[#EAF3EC] py-2.5 text-[12px] font-bold text-[#1F5A3F]">体験入店を希望する</button>
-                  <button disabled={busy} onClick={() => setStep("question")} className="rounded-full border border-[#2B5C88]/30 bg-[#E8EFF7] py-2.5 text-[12px] font-bold text-[#2B5C88]">条件をもう少し知りたい</button>
+                  <button disabled={busy} onClick={() => setStep("visit_requested")} className="rounded-full border border-[#285B45]/30 bg-[#EAF3EC] py-2.5 text-[12px] font-bold text-[#1F5A3F]">サロン見学をしたい</button>
+                  <button disabled={busy} onClick={() => setStep("trial_requested")} className="rounded-full border border-[#285B45]/30 bg-[#EAF3EC] py-2.5 text-[12px] font-bold text-[#1F5A3F]">体験入店をしたい</button>
+                  <button disabled={busy} onClick={() => setStep("interview_requested")} className="rounded-full border border-[#285B45]/30 bg-[#EAF3EC] py-2.5 text-[12px] font-bold text-[#1F5A3F]">面接をしたい</button>
                   <button disabled={busy} onClick={() => setStep("considering")} className="rounded-full border border-[#8A6A2E]/30 bg-[#F5EFE0] py-2.5 text-[12px] font-bold text-[#8A6A2E]">今は検討中</button>
                   <button disabled={busy} onClick={() => setStep("declined")} className="col-span-2 rounded-full border border-[#8A2E2E]/30 bg-[#F5E9E9] py-2.5 text-[12px] font-bold text-[#8A2E2E]">今回は見送る</button>
                 </div>
               )}
-              {(step === "visit_requested" || step === "trial_requested") && (
+              {(step === "visit_requested" || step === "trial_requested" || step === "interview_requested") && (
                 <div className="mt-4">
-                  <p className="text-[12px] font-semibold text-charcoal">「{step === "visit_requested" ? "見学を希望する" : "体験入店を希望する"}」を送りますか？</p>
+                  <p className="text-[12px] font-semibold text-charcoal">「{step === "visit_requested" ? "サロン見学をしたい" : step === "trial_requested" ? "体験入店をしたい" : "面接をしたい"}」を送りますか？</p>
                   <p className="mt-1 text-[11.5px] leading-relaxed text-sub">
-                    送信しても、日程や参加はまだ確定しません。店舗と運営が内容を確認し、日程の調整へ進みます。
+                    送信すると、まず運営に届きます。運営が内容を確認してサロンへ連絡し、双方の日程を調整します（日程や参加は確定していません）。
                   </p>
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     <button disabled={busy} onClick={() => setStep("choice")} className="rounded-full border border-line py-2 text-[11px]">戻る</button>
                     <button disabled={busy} onClick={() => void answer(step)} className="rounded-full bg-[#285B45] py-2 text-[11px] font-bold text-white">{busy ? "送信中..." : "送信する"}</button>
-                  </div>
-                </div>
-              )}
-              {step === "question" && (
-                <div className="mt-4">
-                  <textarea value={responseMessage} onChange={(e) => setResponseMessage(e.target.value)} maxLength={1000} placeholder="知りたい内容を入力してください" className="min-h-20 w-full rounded-lg border border-line px-3 py-2 text-[11px]" />
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <button disabled={busy} onClick={() => setStep("choice")} className="rounded-full border border-line py-2 text-[11px]">戻る</button>
-                    <button disabled={busy || responseMessage.trim().length === 0} onClick={() => void answer("question")} className="rounded-full bg-ink py-2 text-[11px] font-bold text-surface disabled:opacity-50">{busy ? "送信中..." : "送信する"}</button>
                   </div>
                 </div>
               )}
@@ -162,11 +151,6 @@ export function StylistScoutCard({ scout, salonName, history, storeId = null, ar
               {current.response_message && <span className="mt-1 block font-normal text-charcoal">{current.response_message}</span>}
             </p>
           )}
-          {(() => {
-            // 前向きな返信（過去分を含む）からメッセージを始められる。自動では作らない・無料・スカウト枠は消費しない。
-            const src = [current, ...history].find((x) => isPositiveScoutResponse(x.response_status) && x.store_id);
-            return src ? <StartConversationButton origin="scout" sourceId={src.id} label="メッセージを送る" /> : null;
-          })()}
           {msg && <p className="mt-2 text-[11px] text-charcoal">{msg}</p>}
         </>
       )}

@@ -71,3 +71,62 @@ export async function createVisitThread(input: z.infer<typeof threadSchema>): Pr
   revalidatePath("/admin/messages"); revalidatePath(`/admin/visit-requests/${p.data.visitRequestId}`);
   return { success: true, id: typeof data === "string" ? data : undefined };
 }
+
+// ===== 0135: 運営を介した三者間の調整（サロンへの連絡・回答の記録・日程候補・確定時刻・双方への連絡）=====
+const rpcOf = async () => (await createClient()) as unknown as Pick<SupabaseClient, "rpc">;
+const done = (id: string) => { revalidatePath("/admin/visit-requests"); revalidatePath(`/admin/visit-requests/${id}`); revalidatePath("/admin"); revalidatePath("/admin/messages"); };
+
+const forwardSchema = z.object({ requestId: uuid, visitRequestId: uuid, subject: z.string().trim().min(1).max(120), body: z.string().trim().min(1).max(4000) });
+/** 希望の内容を確認したあと、サロンへ連絡する（運営連絡のスレッドが作られ、サロンに表示される。送信IDが同じなら二重に送らない）。 */
+export async function forwardVisitToSalon(input: z.infer<typeof forwardSchema>): Promise<Result> {
+  const p = forwardSchema.safeParse(input);
+  if (!p.success) return { success: false, error: "入力を確認してください（件名120字・本文4000字まで）。" };
+  const { data, error } = await (await rpcOf()).rpc("admin_visit_forward_to_salon", { p_rid: p.data.requestId, p_visit_request_id: p.data.visitRequestId, p_subject: p.data.subject, p_body: p.data.body });
+  if (error) { console.error("[forwardVisitToSalon]", { code: error.code }); return { success: false, error: visitErrorMessage(error.message) }; }
+  done(p.data.visitRequestId);
+  return { success: true, id: typeof data === "string" ? data : undefined };
+}
+
+const responseSchema = z.object({ visitRequestId: uuid, response: z.enum(["accepted", "declined", "adjusting"]), note: z.string().trim().max(1000).nullable() });
+/** サロンからの回答（運営が受け取った内容）を記録する。 */
+export async function recordSalonResponse(input: z.infer<typeof responseSchema>): Promise<Result> {
+  const p = responseSchema.safeParse(input);
+  if (!p.success) return { success: false, error: "入力を確認してください。" };
+  const { error } = await (await rpcOf()).rpc("admin_visit_record_salon_response", { p_visit_request_id: p.data.visitRequestId, p_response: p.data.response, p_note: p.data.note || null });
+  if (error) { console.error("[recordSalonResponse]", { code: error.code }); return { success: false, error: visitErrorMessage(error.message) }; }
+  done(p.data.visitRequestId);
+  return { success: true };
+}
+
+const slotsSchema = z.object({ visitRequestId: uuid, party: z.enum(["stylist", "salon"]), slots: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)).max(5), note: z.string().trim().max(500).nullable() });
+/** 相手ごとの日程候補を記録する（入力は日本時間。相手ごとに入れ替え、最大5件）。 */
+export async function recordVisitSlots(input: z.infer<typeof slotsSchema>): Promise<Result> {
+  const p = slotsSchema.safeParse(input);
+  if (!p.success) return { success: false, error: "日程候補を確認してください（最大5件）。" };
+  const { error } = await (await rpcOf()).rpc("admin_visit_record_slots", { p_visit_request_id: p.data.visitRequestId, p_party: p.data.party, p_slots: p.data.slots.map((s) => `${s}:00+09:00`), p_note: p.data.note || null });
+  if (error) { console.error("[recordVisitSlots]", { code: error.code }); return { success: false, error: visitErrorMessage(error.message) }; }
+  done(p.data.visitRequestId);
+  return { success: true };
+}
+
+const timeSchema = z.object({ visitRequestId: uuid, time: z.string().regex(/^\d{2}:\d{2}$/) });
+/** 確定する時刻（日付は「状態を更新する」で確定する）。 */
+export async function setVisitTime(input: z.infer<typeof timeSchema>): Promise<Result> {
+  const p = timeSchema.safeParse(input);
+  if (!p.success) return { success: false, error: "時刻を入力してください。" };
+  const { error } = await (await rpcOf()).rpc("admin_visit_set_time", { p_visit_request_id: p.data.visitRequestId, p_time: p.data.time });
+  if (error) { console.error("[setVisitTime]", { code: error.code }); return { success: false, error: visitErrorMessage(error.message) }; }
+  done(p.data.visitRequestId);
+  return { success: true };
+}
+
+const notifySchema = z.object({ visitRequestId: uuid, ridStylist: uuid, ridSalon: uuid, subject: z.string().trim().min(1).max(120), bodyStylist: z.string().trim().min(1).max(4000), bodySalon: z.string().trim().min(1).max(4000) });
+/** 日時の確定後、美容師・サロンの双方へ連絡する（送信IDが同じなら二重に送らない）。 */
+export async function notifyVisitSchedule(input: z.infer<typeof notifySchema>): Promise<Result> {
+  const p = notifySchema.safeParse(input);
+  if (!p.success) return { success: false, error: "入力を確認してください（件名120字・本文4000字まで）。" };
+  const { error } = await (await rpcOf()).rpc("admin_visit_notify_schedule", { p_visit_request_id: p.data.visitRequestId, p_rid_stylist: p.data.ridStylist, p_rid_salon: p.data.ridSalon, p_subject: p.data.subject, p_body_stylist: p.data.bodyStylist, p_body_salon: p.data.bodySalon });
+  if (error) { console.error("[notifyVisitSchedule]", { code: error.code }); return { success: false, error: visitErrorMessage(error.message) }; }
+  done(p.data.visitRequestId);
+  return { success: true };
+}

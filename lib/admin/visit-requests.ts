@@ -3,8 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isAdminOperator } from "@/lib/admin/operator";
 import { isMissingFunctionError, type OpsResult } from "@/lib/admin/operations";
 import {
-  VISIT_ENTRANCES, VISIT_KINDS, VISIT_LIST_STATUSES, isVisitList, isVisitDetail,
-  type VisitList, type VisitDetail,
+  VISIT_ENTRANCES, VISIT_KINDS, VISIT_LIST_STATUSES, isVisitList, isVisitDetail, isVisitDashboardCounts,
+  type VisitList, type VisitDetail, type VisitDashboardCounts,
 } from "@/lib/admin/visit-requests-shared";
 
 /**
@@ -58,4 +58,10 @@ export async function countVisitRequestsByStatus(supabase: Supa, status: string)
     p_entrance: null, p_kind: null, p_status: status, p_assignee: null, p_include_legacy: false, p_limit: 1, p_offset: 0,
   }, isVisitList);
   return r.ok ? r.data.total : null;
+}
+
+/** 運営TOP: 新規希望／未回答／日程調整中／実施確認待ち／請求待ちの件数（0135）。取得できないときは null（0件とは区別する）。 */
+export async function loadVisitDashboardCounts(supabase: Supa): Promise<VisitDashboardCounts | null> {
+  const r = await call<VisitDashboardCounts>(supabase, "admin_visit_dashboard_counts", {}, isVisitDashboardCounts);
+  return r.ok ? r.data : null;
 }

@@ -1,34 +1,37 @@
 /**
- * 店舗への直接希望の種別（0095）。visit=見学／trial=体験入店。
+ * 店舗への直接希望の種別（0095, 0135）。visit=サロン見学／trial=体験入店／interview=面接（0135で3種類に統一）。
+ * 希望はまず運営に届き、運営がサロンへ連絡する。面接のみでは料金は発生しない。
  * 旧DB（0095適用前）や旧RPCの戻り値には kind が無い。その場合は「見学」として扱う
  * （既存の直接希望は見学として維持し、体験入店へは読み替えない）。
  */
-export const INTEREST_KINDS = ["visit", "trial"] as const;
+export const INTEREST_KINDS = ["visit", "trial", "interview"] as const;
 export type InterestKind = (typeof INTEREST_KINDS)[number];
 
 export const INTEREST_KIND_LABELS: Record<InterestKind, string> = {
-  visit: "見学を希望する",
-  trial: "体験入店を希望する",
+  visit: "サロン見学をしたい",
+  trial: "体験入店をしたい",
+  interview: "面接をしたい",
 };
 export const INTEREST_KIND_CANCEL_LABELS: Record<InterestKind, string> = {
-  visit: "見学の希望を取り消す",
+  visit: "サロン見学の希望を取り消す",
   trial: "体験入店の希望を取り消す",
+  interview: "面接の希望を取り消す",
 };
 /** バッジ用の短い名称。 */
-export const INTEREST_KIND_SHORT: Record<InterestKind, string> = { visit: "見学", trial: "体験入店" };
+export const INTEREST_KIND_SHORT: Record<InterestKind, string> = { visit: "見学", trial: "体験入店", interview: "面接" };
 
 export function isInterestKind(v: unknown): v is InterestKind {
-  return v === "visit" || v === "trial";
+  return v === "visit" || v === "trial" || v === "interview";
 }
 
 /** kind が無い・不明な値は見学（旧データ互換）。 */
 export function normalizeInterestKind(v: unknown): InterestKind {
-  return v === "trial" ? "trial" : "visit";
+  return v === "trial" ? "trial" : v === "interview" ? "interview" : "visit";
 }
 
 /** 行の集合から、種別ごとの送信済みを返す（kind列が無い旧DBの行は見学扱い）。 */
 export function interestedKinds(rows: Array<{ kind?: unknown }> | null | undefined): Record<InterestKind, boolean> {
-  const out: Record<InterestKind, boolean> = { visit: false, trial: false };
+  const out: Record<InterestKind, boolean> = { visit: false, trial: false, interview: false };
   for (const r of rows ?? []) out[normalizeInterestKind(r.kind)] = true;
   return out;
 }
@@ -63,6 +66,7 @@ export function groupInterestsByStylist<T extends { stylist_user_id: string; kin
       g.kinds.push({ kind: k, created_at: r.created_at });
     }
   }
-  for (const g of map.values()) g.kinds.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "visit" ? -1 : 1));
+  const rank: Record<InterestKind, number> = { visit: 0, trial: 1, interview: 2 };
+  for (const g of map.values()) g.kinds.sort((a, b) => rank[a.kind] - rank[b.kind]);
   return order.map((id) => map.get(id)!);
 }

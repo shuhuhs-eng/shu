@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   CONV_BODY_MAX, isUuid, mapConversationError, parseConversationBody, REPORT_REASONS, salonConversationPath, stylistConversationPath,
 } from "../lib/conversations/shared";
@@ -37,29 +37,27 @@ test("通報の理由はDBのCHECKと同じ5種類", () => {
 });
 
 test("無料: メッセージの処理はスカウト台帳・残高・請求・採用料のコードを一切呼ばない", () => {
-  for (const f of ["lib/conversations/actions.ts", "lib/conversations/load.ts", "lib/conversations/rpc.ts", "lib/conversations/ops.ts", "components/conversations/start-conversation-button.tsx", "components/conversations/conversation-thread.tsx"]) {
+  for (const f of ["lib/conversations/actions.ts", "lib/conversations/load.ts", "lib/conversations/rpc.ts", "lib/conversations/ops.ts", "components/conversations/conversation-thread.tsx"]) {
     assert.doesNotMatch(src(f), /ledger|send_scout|consume|quota|invoice|hiring_success_fee|stripe|billing/i, f);
   }
 });
 
-test("サーバー処理: 権限・制限はDBのRPCに任せ、テーブルへ直接書き込まない", () => {
+test("サーバー処理（0135）: 開始・送信は停止（DBを呼ばず案内を返す）。既読・終了・ブロック・通報は引き続きDBのRPC", () => {
   const a = src("lib/conversations/actions.ts");
-  for (const rpc of ["start_conversation", "send_conversation_message", "mark_conversation_read", "set_conversation_closed", "set_conversation_block", "report_conversation", "ops_resolve_conversation_report"]) assert.match(a, new RegExp(rpc), rpc);
+  for (const rpc of ["mark_conversation_read", "set_conversation_closed", "set_conversation_block", "report_conversation", "ops_resolve_conversation_report"]) assert.match(a, new RegExp(rpc), rpc);
+  assert.doesNotMatch(a, /"start_conversation"|"send_conversation_message"/);          // 停止した関数を呼ばない
+  assert.match(a, /DIRECT_MESSAGING_STOPPED_MESSAGE/);
   assert.doesNotMatch(a, /\.from\(\s*["']salon_conversation/);
   assert.match(a, /isAdminOperator/);                       // 運営の対応は運営のみ
   assert.match(src("lib/conversations/rpc.ts"), /import "server-only"/);
 });
 
-test("会話画面: 送信IDは成功まで保持・連絡先は確認・入力欄は44px以上で下部固定・自動更新", () => {
+test("会話画面（0135）: 閲覧専用。入力欄・送信は無く、停止の案内・既読・自動更新・非表示の表示は残る", () => {
   const t = src("components/conversations/conversation-thread.tsx");
-  assert.match(t, /setRid\(crypto\.randomUUID\(\)\)/);
-  assert.match(t, /contactWarning|res\.sent/);
-  assert.match(t, /CONTACT_WARNING_TEXT/);
-  assert.match(t, /min-h-\[44px\]/);
-  assert.match(t, /sticky bottom-0/);
-  assert.match(t, /safe-area-inset-bottom/);
+  assert.doesNotMatch(t, /<textarea|<form|sendConversationMessageAction/);
+  assert.match(t, /DIRECT_MESSAGING_STOPPED_NOTE/);
+  assert.match(t, /markConversationReadAction/);
   assert.match(t, /router\.refresh\(\)/);
-  assert.match(t, /text-\[16px\]/);                         // iOSのズーム防止
   assert.match(t, /運営により非表示/);
 });
 
@@ -80,13 +78,13 @@ test("マイページ: 美容師・サロンの両方に「メッセージ」の
   assert.match(e, /99\+/);
 });
 
-test("開始の入口: スカウトの前向きな返信・興味表示（過去分も）からだけ。自動作成はしない", () => {
-  assert.match(src("components/scouts/stylist-scout-card.tsx"), /isPositiveScoutResponse\(x\.response_status\) && x\.store_id/);
-  assert.match(src("components/store-activity/store-interest-card.tsx"), /origin="interest"/);
-  assert.match(src("app/salon/stores/[storeId]/scouts/page.tsx"), /isPositiveScoutResponse\(scout\.response_status\) && canShowAddHiring/);
-  const load = src("lib/conversations/load.ts");
-  assert.match(load, /"visit_requested", "trial_requested", "interested", "question"/);
-  assert.match(load, /existingStoreIds/);                   // 既に会話がある店舗は候補に出さない
+test("開始の入口（0135）: 開始ボタンはどこにも無い（コンポーネントも削除）。履歴の一覧・閲覧は残る", () => {
+  assert.equal(existsSync(new URL("../components/conversations/start-conversation-button.tsx", import.meta.url)), false);
+  for (const f of ["components/scouts/stylist-scout-card.tsx", "components/store-activity/store-interest-card.tsx", "app/salon/stores/[storeId]/scouts/page.tsx", "app/stylist/conversations/page.tsx"]) {
+    assert.doesNotMatch(src(f), /StartConversationButton|start-conversation/, f);
+  }
+  assert.match(src("app/stylist/conversations/page.tsx"), /ConversationList/);
+  assert.match(src("app/stylist/conversations/page.tsx"), /停止しました/);
 });
 
 test("通知: 新しい種類は会話一覧へ遷移できる（link_pathが無い場合の保険）", () => {
@@ -106,7 +104,7 @@ test("運営: 通報の一覧に本文を出さず、本文は『会話を読む
   assert.match(src("lib/admin/staff-menu.ts"), /\/admin\/conversation-reports/);
 });
 
-test("運営マニュアル: メッセージの運用（無料・通報・監査・制限）を記載", () => {
+test("運営マニュアル: 直接メッセージの停止・通報・オファー補足の確認を記載", () => {
   const m = src("lib/admin/manual-content.ts");
-  for (const k of ["メッセージ（美容師×サロン）", "無料", "スカウト残高", "1時間30件", "1日3件", "通報のない会話は読めません", "監査に記録", "/admin/conversation-reports"]) assert.ok(m.includes(k), k);
+  for (const k of ["直接メッセージは停止しました", "削除せず、閲覧のみ", "通報のない会話は読めません", "監査に記録", "/admin/conversation-reports", "オファーの補足メッセージの確認", "/admin/offer-messages"]) assert.ok(m.includes(k), k);
 });

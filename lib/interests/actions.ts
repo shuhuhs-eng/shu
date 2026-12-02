@@ -36,7 +36,7 @@ export async function setStoreInterestAction(
 
   // DB未適用（0095より前）: 見学は旧RPCで送信・取消できる。体験入店は送れない（見学へ読み替えない）。
   if (error && isMissingRpcError(error)) {
-    if (kind === "trial") {
+    if (kind !== "visit") {
       return { success: false, error: TRIAL_UNAVAILABLE };
     }
     ({ error } = await supabase.rpc("set_store_interest", {

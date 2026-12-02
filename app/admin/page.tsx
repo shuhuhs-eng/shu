@@ -16,7 +16,8 @@ import {
 import { getAdminInvoiceDocuments } from "@/lib/invoices/actions";
 import { getAdminOrganizationContracts } from "@/lib/contracts/actions";
 import { countOperations } from "@/lib/admin/operations";
-import { countVisitRequestsByStatus } from "@/lib/admin/visit-requests";
+import { loadVisitDashboardCounts } from "@/lib/admin/visit-requests";
+import { buildVisitDashboardCards } from "@/lib/admin/visit-requests-shared";
 
 /**
  * 運営ダッシュボード（/admin）。採用成立と成功報酬の状況を集計する。
@@ -30,15 +31,14 @@ export default async function AdminDashboardPage() {
   const { data: isAdmin } = await supabase.rpc("is_platform_admin");
   if (!isAdmin) redirect("/mypage");
 
-  const [fees, issues, orgs, contracts, documents, opCounts, unclaimedVisits, schedulingVisits] = await Promise.all([
+  const [fees, issues, orgs, contracts, documents, opCounts, visitCounts] = await Promise.all([
     getAdminSuccessFees(),
     getBillingIntegrityIssues(),
     getAdminOrganizationOverview(),
     getAdminOrganizationContracts(),
     getAdminInvoiceDocuments(),
     countOperations(supabase),
-    countVisitRequestsByStatus(supabase, "unclaimed"),
-    countVisitRequestsByStatus(supabase, "scheduling"),
+    loadVisitDashboardCounts(supabase),
   ]);
   // 各カードは、必要な取得元だけを見る。取得失敗のカードは残し「取得できませんでした」と表示する（0にしない）。
   const contractChecks = buildContractCards(contracts, fees);
@@ -55,8 +55,7 @@ export default async function AdminDashboardPage() {
   const daily = buildDailyCards({ fees, issues, contracts, documents });
   const operations = [
     ...buildOperationCards(opCounts),
-    { label: "見学・体験入店: 未受付", value: unclaimedVisits, href: "/admin/visit-requests?status=unclaimed", alert: true } satisfies DashboardCard,
-    { label: "見学・体験入店: 日程調整中", value: schedulingVisits, href: "/admin/visit-requests?status=scheduling" } satisfies DashboardCard,
+    ...(buildVisitDashboardCards(visitCounts) satisfies DashboardCard[]),
   ];
 
   return (

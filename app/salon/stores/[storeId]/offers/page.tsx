@@ -117,6 +117,12 @@ export default async function StoreOffersPage({ params }: Props) {
               {offer.salon_message && (
                 <p className="mt-3 whitespace-pre-line text-[12px] leading-relaxed text-charcoal">{offer.salon_message}</p>
               )}
+              {offer.message_review_status === "pending" && (
+                <p className="mt-2 rounded-lg bg-surface2 px-3 py-2 text-[11.5px] leading-relaxed text-sub" data-testid="offer-message-pending">補足メッセージは運営が確認中です。確認後に美容師へ表示されます（金額・条件はすでに届いています）。</p>
+              )}
+              {offer.message_review_status === "rejected" && (
+                <p className="mt-2 rounded-lg bg-[#F5E9E9] px-3 py-2 text-[11.5px] leading-relaxed text-[#8A2E2E]" data-testid="offer-message-rejected">補足メッセージは運営の確認により、美容師には表示されていません。</p>
+              )}
 
               {offer.status !== "pending" && (
                 <div className="mt-3 rounded-lg border border-line bg-surface2 p-3 text-[12px] text-charcoal">

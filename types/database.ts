@@ -405,7 +405,7 @@ export type Database = {
           id: string; stylist_user_id: string; salon_user_id: string | null;
           store_id: string | null; created_at: string;
           /** 0095で追加。visit=見学／trial=体験入店（適用前のDBには無い。無ければ見学扱い）。 */
-          kind?: "visit" | "trial";
+          kind?: "visit" | "trial" | "interview";
         };
         Insert: Record<string, never>;
         Update: Record<string, never>;
@@ -1024,7 +1024,7 @@ export type Database = {
       };
       set_store_interest_v2: {
         // 0095で追加。種別（visit/trial）ごとの送信・取消。取消は店舗の公開・停止状態に関係なく可能。
-        Args: { p_store_id: string; p_kind: "visit" | "trial"; p_interested: boolean };
+        Args: { p_store_id: string; p_kind: "visit" | "trial" | "interview"; p_interested: boolean };
         Returns: boolean;
       };
       calculate_stylist_store_match: {
@@ -1107,6 +1107,8 @@ export type Database = {
           salon_message: string | null; status: string; response_reason: string | null;
           response_note: string | null; responded_at: string | null;
           created_at: string; updated_at: string;
+          /** 0135: サロンの自由記入文の運営確認（none/pending/approved/rejected）。0135適用前のRPCには無い。 */
+          message_review_status?: string;
         }>;
       };
       add_hiring_candidate: {
