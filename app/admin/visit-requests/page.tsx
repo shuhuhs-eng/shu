@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireAdminOperator } from "@/lib/admin/operator-guard";
 import { parseOpsPage } from "@/lib/admin/operations";
 import { listVisitRequests, parseVisitFilters } from "@/lib/admin/visit-requests";
-import { ENTRANCE_LABELS, KIND_LABELS, STATUS_LABELS, CONFIRM_LABELS, SOURCE_CANCELLED_TEXT, VISIT_ENTRANCES, VISIT_KINDS, VISIT_LIST_STATUSES } from "@/lib/admin/visit-requests-shared";
+import { ENTRANCE_LABELS, KIND_LABELS, STATUS_LABELS, CONFIRM_LABELS, SALON_RESPONSE_LABELS, SOURCE_CANCELLED_TEXT, VISIT_ENTRANCES, VISIT_KINDS, VISIT_LIST_STATUSES } from "@/lib/admin/visit-requests-shared";
 import { contactSalonHref, contactStylistHref, fmtJst, linkCls, OpsEmpty, OpsError, OpsPager, PageHead, stylistLabel } from "@/components/admin/operations-ui";
 import { VisitRequestClaimButton } from "@/components/admin/visit-request-claim-button";
 
@@ -65,6 +65,10 @@ export default async function AdminVisitRequestsPage({ searchParams }: { searchP
                 <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12px] text-sub">
                   <dt>入口</dt><dd className="text-charcoal">{ENTRANCE_LABELS[r.entrance] ?? r.entrance}</dd>
                   <dt>希望の日時</dt><dd className="text-charcoal">{fmtJst(r.requested_at)}</dd>
+                  {/* ★サロンへ連絡済みの受付は、運営がVisitCoordinationPanel（詳細画面）で
+                      記録したサロンの回答を、一覧へ戻っても確認できるようにする（詳細画面には
+                      既に表示されているが、一覧側に項目自体が無く「反映されない」ように見えていた）。 */}
+                  {r.salon_notified_at && (<><dt>サロンの回答</dt><dd className="text-charcoal">{SALON_RESPONSE_LABELS[r.salon_response ?? "pending"] ?? "—"}</dd></>)}
                   {r.scheduled_on && (<><dt>実施日</dt><dd className="text-charcoal">{r.scheduled_on}</dd></>)}
                   {(r.salon_confirmation || r.stylist_confirmation) && (<><dt>実施後の確認</dt><dd className="text-charcoal">サロン: {r.salon_confirmation ? CONFIRM_LABELS[r.salon_confirmation] : "未確認"} / 本人: {r.stylist_confirmation ? CONFIRM_LABELS[r.stylist_confirmation] : "未確認"}</dd></>)}
                   {r.source_cancelled && (<><dt>入口の希望</dt><dd className="font-semibold text-[#8A2E2E]">{SOURCE_CANCELLED_TEXT}</dd></>)}

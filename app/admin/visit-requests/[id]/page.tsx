@@ -6,6 +6,9 @@ import { CLOSED_REASON_LABELS, CONFIRM_LABELS, ENTRANCE_LABELS, KIND_LABELS, SAL
 import { fmtJst, linkCls, OpsError, PageHead } from "@/components/admin/operations-ui";
 import { VisitRequestPanel } from "@/components/admin/visit-request-panel";
 import { VisitCoordinationPanel } from "@/components/admin/visit-coordination-panel";
+import { listVisitSlotsForParty } from "@/lib/admin/visit-requests-actions";
+import { VisitRequestThreadSection } from "@/components/admin/visit-request-thread-section";
+import { adminGetThread, adminGetVisitSlotResponses, adminListThreads } from "@/lib/messages/rpc";
 import { listPartyReports } from "@/lib/party-reports/actions";
 import { ADMIN_STATE_LABELS, RESULT_LABELS } from "@/lib/party-reports/shared";
 import { AdminPartyReportActions } from "@/components/party-reports/admin-party-report-actions";
@@ -48,6 +51,29 @@ export default async function AdminVisitRequestDetail({ params }: Props) {
   // 美容師・サロンのマイページからの回答（0137）。取得できないとき（0137未適用など）は何も出さない。
   const reportsRes = await listPartyReports("all");
   const report = reportsRes.ok ? reportsRes.rows.find((x) => x.request_id === d.id && x.milestone === "implementation") : undefined;
+
+  // この受付案件に紐づく連絡スレッド（0138）。admin_threads.visit_request_idで絞り込む。
+  // 0138未適用のDB（admin_list_threadsがp_visit_request_idを受け付けない）では
+  // threadsRes.okがfalseになり、セクション自体を表示しない（ページ全体は壊さない）。
+  const threadsRes = await adminListThreads(supabase, { visitRequestId: d.id, limit: 20, offset: 0 });
+  const threadRows = threadsRes.ok ? threadsRes.data.rows : [];
+  const threadDetails = await Promise.all(
+    threadRows.map(async (row) => {
+      const r = await adminGetThread(supabase, row.id);
+      return { row, detail: r.ok ? r.data : null };
+    }),
+  );
+
+  // 候補日時への回答（0138）。本文とは別に、構造化された形で確認する。
+  const slotResponsesRes = await adminGetVisitSlotResponses(supabase, d.id);
+
+  // 候補日時の選択（0138）。候補選択UIがidを取得するために使う（0138未適用なら空配列）。
+  const [stylistSlotsRes, salonSlotsRes] = await Promise.all([
+    listVisitSlotsForParty({ visitRequestId: d.id, party: "stylist" }),
+    listVisitSlotsForParty({ visitRequestId: d.id, party: "salon" }),
+  ]);
+  const stylistSlotOptions = stylistSlotsRes.success ? stylistSlotsRes.slots : [];
+  const salonSlotOptions = salonSlotsRes.success ? salonSlotsRes.slots : [];
   return (
     <main className="mx-auto max-w-[900px] px-5 py-10">
       <Link href="/admin/visit-requests" className="text-[12px] text-sub underline">受付一覧へ</Link>
@@ -72,8 +98,24 @@ export default async function AdminVisitRequestDetail({ params }: Props) {
           <AdminPartyReportActions row={report} />
         </section>
       )}
-      <VisitCoordinationPanel key={`${d.updated_at}:${d.salon_notified_at ?? ""}:${d.salon_responded_at ?? ""}:${d.scheduled_time ?? ""}:${d.schedule_notified_at ?? ""}:${(d.slots ?? []).length}`} d={d} stylistName={stylistName} storeName={storeName} />
-      <VisitRequestPanel key={d.updated_at} d={d} mergeCandidates={mergeCandidates} meId={user.id} assignees={opsRes.ok ? assigneeOptions(ops, d.assigned_admin_id) : null} />
+      <VisitCoordinationPanel key={`${d.updated_at}:${d.salon_notified_at ?? ""}:${d.salon_responded_at ?? ""}:${d.scheduled_time ?? ""}:${d.schedule_notified_at ?? ""}:${(d.slots ?? []).length}`} d={d} stylistName={stylistName} storeName={storeName} stylistSlotOptions={stylistSlotOptions} />
+      {threadsRes.ok && <VisitRequestThreadSection threads={threadDetails} />}
+      {slotResponsesRes.ok && slotResponsesRes.data.length > 0 && (
+        <section className="mt-6 rounded-2xl border border-line bg-surface p-4" aria-label="候補日時への回答">
+          <h2 className="text-[13px] font-bold text-ink">候補日時への回答（本文とは別に記録）</h2>
+          <ul className="mt-2 grid gap-1 text-[12.5px] text-charcoal">
+            {slotResponsesRes.data.map((r) => (
+              <li key={r.id}>
+                {new Date(r.created_at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })}：
+                {r.response === "selected"
+                  ? `「${r.chosen_slot_starts_at ? new Date(r.chosen_slot_starts_at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" }) : "候補日時"}」を選択`
+                  : "いずれも難しいと回答"}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <VisitRequestPanel key={d.updated_at} d={d} mergeCandidates={mergeCandidates} meId={user.id} assignees={opsRes.ok ? assigneeOptions(ops, d.assigned_admin_id) : null} stylistSlotOptions={stylistSlotOptions} salonSlotOptions={salonSlotOptions} />
       {fee && <VisitFeePanel fee={fee} />}
       {feeError && <p role="alert" className="mt-4 text-[12.5px] font-semibold text-[#8A2E2E]">料金情報を取得できませんでした。読み込み直してください（「料金なし」ではありません）。</p>}
       <WorkLogList log={log} loaded={recRes.ok} />

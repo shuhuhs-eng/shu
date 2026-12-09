@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { visitErrorMessage } from "@/lib/admin/visit-requests-shared";
+import { isMissingFunctionError } from "@/lib/admin/operations";
 
 type Result = { success: true; id?: string } | { success: false; error: string };
 
@@ -106,6 +107,31 @@ export async function recordVisitSlots(input: z.infer<typeof slotsSchema>): Prom
   const { error } = await (await rpcOf()).rpc("admin_visit_record_slots", { p_visit_request_id: p.data.visitRequestId, p_party: p.data.party, p_slots: p.data.slots.map((s) => `${s}:00+09:00`), p_note: p.data.note || null });
   if (error) { console.error("[recordVisitSlots]", { code: error.code }); return { success: false, error: visitErrorMessage(error.message) }; }
   done(p.data.visitRequestId);
+  return { success: true };
+}
+
+// ===== 0138: 候補日時の提示（運営が送信前に選ぶ） =====
+type SlotOption = { id: string; starts_at: string; note: string | null };
+const partySlotsSchema = z.object({ visitRequestId: uuid, party: z.enum(["stylist", "salon"]) });
+/** 受付案件・相手(party)の登録済み候補（id付き）を一覧する（候補選択UIがidを取得するため。0138未適用のDBでは空配列）。 */
+export async function listVisitSlotsForParty(input: z.infer<typeof partySlotsSchema>): Promise<{ success: true; slots: SlotOption[] } | { success: false; error: string }> {
+  const p = partySlotsSchema.safeParse(input);
+  if (!p.success) return { success: false, error: "入力を確認してください。" };
+  const { data, error } = await (await rpcOf()).rpc("admin_list_visit_slots_for_party", { p_visit_request_id: p.data.visitRequestId, p_party: p.data.party });
+  if (error) {
+    if (isMissingFunctionError(error)) return { success: true, slots: [] };   // 0138未適用
+    console.error("[listVisitSlotsForParty]", { code: error.code }); return { success: false, error: visitErrorMessage(error.message) };
+  }
+  return { success: true, slots: Array.isArray(data) ? (data as SlotOption[]) : [] };
+}
+
+const setSelectionSchema = z.object({ visitRequestId: uuid, party: z.enum(["stylist", "salon"]), slotIds: z.array(uuid).max(5) });
+/** 次にこのparty（相手）へ連絡を送るときに提示する候補を選ぶ（既存の選択を全て入れ替え）。実際の提示は、次の連絡送信時に消費される。 */
+export async function setVisitSlotSelection(input: z.infer<typeof setSelectionSchema>): Promise<Result> {
+  const p = setSelectionSchema.safeParse(input);
+  if (!p.success) return { success: false, error: "候補の選択を確認してください。" };
+  const { error } = await (await rpcOf()).rpc("admin_set_visit_slot_selection", { p_visit_request_id: p.data.visitRequestId, p_party: p.data.party, p_slot_ids: p.data.slotIds });
+  if (error) { console.error("[setVisitSlotSelection]", { code: error.code }); return { success: false, error: visitErrorMessage(error.message) }; }
   return { success: true };
 }
 

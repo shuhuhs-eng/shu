@@ -57,6 +57,9 @@ export function mapMessageError(message: string | null | undefined): string {
   if (m.includes("store does not belong to organization")) return "店舗と会社の組み合わせが正しくありません。";
   if (m.includes("admin access required")) return "この操作を行う権限がありません。";
   if (m.includes("thread not found") || m.includes("login required")) return "連絡が見つからないか、見る権限がありません。";
+  if (m.includes("chosen slot required") || m.includes("chosen slot was not presented in this thread")) return "候補日時を選び直してください。画面を開き直すと最新の候補が表示されます。";
+  if (m.includes("invalid response") || m.includes("invalid audience")) return "回答を確認してください。";
+  if (m.includes("request not found")) return "この受付案件が見つかりません。画面を開き直してください。";
   return "保存できませんでした。時間をおいて、もう一度お試しください。";
 }
 

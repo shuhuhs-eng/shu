@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { forwardVisitToSalon, notifyVisitSchedule, recordSalonResponse, recordVisitSlots, setVisitTime } from "@/lib/admin/visit-requests-actions";
+import { forwardVisitToSalon, notifyVisitSchedule, recordSalonResponse, recordVisitSlots, setVisitSlotSelection, setVisitTime } from "@/lib/admin/visit-requests-actions";
 import { KIND_LABELS, SALON_RESPONSE_LABELS, kindHasFee, type VisitDetail } from "@/lib/admin/visit-requests-shared";
 
 const sel = "min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 text-[13px]";
@@ -15,7 +15,7 @@ const jst = (iso: string) => new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/
  * 三者間の調整（運営のみ）: ①サロンへ連絡 → ②サロンの回答を記録 → ③双方の日程候補を記録 → ④日時の確定（日付は「状態を更新する」）→ ⑤双方へ連絡。
  * 美容師とサロンは直接やり取りしない。連絡は既存の運営連絡（スレッド）で届き、返信は運営が受け取る。画面の順序は目安で、最終判断はDB。
  */
-export function VisitCoordinationPanel({ d, stylistName, storeName }: { d: VisitDetail; stylistName: string; storeName: string }) {
+export function VisitCoordinationPanel({ d, stylistName, storeName, stylistSlotOptions }: { d: VisitDetail; stylistName: string; storeName: string; stylistSlotOptions: { id: string; starts_at: string; note: string | null }[] }) {
   const router = useRouter();
   const kind = KIND_LABELS[d.kind] ?? d.kind;
   const finished = d.status === "attended" || d.status === "closed" || !!d.merged_into_request_id;
@@ -31,6 +31,17 @@ export function VisitCoordinationPanel({ d, stylistName, storeName }: { d: Visit
   const [fSubject, setFSubject] = useState(`${kind}のご希望が届いています`);
   const [fBody, setFBody] = useState(`${stylistName}さんから「${kind}」のご希望が届いています（${storeName}）。\n受け入れの可否と、ご都合のよい日時（複数）をお知らせください。運営が間に入って日程を調整します。`);
   const [fRid] = useState(newId);
+  // 候補日時の提示（0138）: 送信前に、本人（美容師）の候補からサロンへ提示する分を選ぶ。
+  const [fSelectedSlots, setFSelectedSlots] = useState<Set<string>>(new Set());
+  async function forwardToSalon() {
+    if (busy) return;
+    setBusy(true); setMsg(null);
+    const sel = await setVisitSlotSelection({ visitRequestId: d.id, party: "stylist", slotIds: [...fSelectedSlots] });
+    if (!sel.success) { setBusy(false); setMsg(sel.error); return; }
+    const r = await forwardVisitToSalon({ requestId: fRid, visitRequestId: d.id, subject: fSubject, body: fBody });
+    setBusy(false);
+    if (r.success) router.refresh(); else setMsg(r.error);
+  }
   // ② サロンの回答
   const [resp, setResp] = useState<"accepted" | "declined" | "adjusting">((d.salon_response === "accepted" || d.salon_response === "declined" || d.salon_response === "adjusting") ? d.salon_response : "accepted");
   const [respNote, setRespNote] = useState(d.salon_response_note ?? "");
@@ -74,9 +85,22 @@ export function VisitCoordinationPanel({ d, stylistName, storeName }: { d: Visit
               <h3 className="text-[12.5px] font-bold text-ink">① サロンへ連絡する</h3>
               <input value={fSubject} onChange={(e) => setFSubject(e.target.value)} maxLength={120} aria-label="サロンへの連絡の件名" className={sel} />
               <textarea value={fBody} onChange={(e) => setFBody(e.target.value)} maxLength={4000} aria-label="サロンへの連絡の本文" className={ta} />
+              {stylistSlotOptions.length > 0 && (
+                <div className="grid gap-1 rounded-xl border border-line bg-surface2 p-3">
+                  <p className="text-[11.5px] font-semibold text-ink">提示する候補日時（本人の候補から選ぶ・任意）</p>
+                  <p className="text-[11px] text-sub">チェックした候補だけがサロンの受信画面に表示されます。選ばなければ候補日時は提示されません。</p>
+                  {stylistSlotOptions.map((s) => (
+                    <label key={s.id} className="flex min-h-[36px] items-center gap-2 text-[12px] text-charcoal">
+                      <input type="checkbox" checked={fSelectedSlots.has(s.id)} disabled={busy}
+                        onChange={(e) => setFSelectedSlots((prev) => { const next = new Set(prev); if (e.target.checked) next.add(s.id); else next.delete(s.id); return next; })} />
+                      {jst(s.starts_at)}{s.note && <span className="text-sub">（{s.note}）</span>}
+                    </label>
+                  ))}
+                </div>
+              )}
               <p className="text-[11px] text-sub">送るとサロンに通知され、希望の一覧にも表示されます。送る前にはサロンには見えません。</p>
               <button type="button" disabled={busy || !fRid || !fSubject.trim() || !fBody.trim()} className={btn}
-                onClick={() => void run(() => forwardVisitToSalon({ requestId: fRid, visitRequestId: d.id, subject: fSubject, body: fBody }))}>サロンへ連絡する</button>
+                onClick={() => void forwardToSalon()}>サロンへ連絡する</button>
             </div>
           )}
 

@@ -1,0 +1,141 @@
+-- 0138 検証手順一式（検証DB専用。本番では実行しないこと）。
+--
+-- ★このファイルは「実行可能なSQLファイル」ではなく、検証DBで0138を適用・検証・
+-- ロールバックするための手順書です（Claude Code自身はSupabaseへ直接SQLを
+-- 実行できないため、検証を依頼する側がこの手順どおりに実行してください）。
+-- 各ステップが使う実際のSQLは、同じフォルダの以下のファイルです:
+--   0138_preapply_check.sql（適用前チェック）
+--   0138_admin_visit_request_thread_link.draft.sql（適用するSQL本体）
+--   0138_postapply_check.sql（適用後チェック・実地確認手順）
+--   0138_rollback.sql（ロールバック）
+--
+-- ★確認すべきこと（今回の依頼の要点）:
+--   1. 候補A・B・Cを登録しA・Cだけを選んで送った場合、相手にはA・Cだけが
+--      表示され、Bには回答できない（拒否される）。
+--   2. 責任者(platform_admins)担当・一般運営スタッフ(admin_staff)担当・
+--      未割当の3パターンそれぞれで、返信通知の宛先とリンク先（受付詳細）が正しい。
+--   3. ロールバック後も、候補への回答・通知・提示履歴（admin_visit_slot_responses・
+--      admin_visit_slot_presentations・notifications）が残り、既存の
+--      /admin/messages（admin_list_threadsの6引数呼び出し）が元どおり使える。
+--   4. メールは3段階に分けて報告する: ①送信待ちに登録（notification_email_outbox）・
+--      ②配信可否の判定を通過（_email_recipient_entitled）・③実際に到着（status='sent'・
+--      実際の受信確認）。③は検証環境にメール送信ワーカーが動いていなければ確認できない
+--      （0138の不具合ではなく環境側の制約として報告する）。
+--   5. 同じ受付案件を2人の運営担当者が同時に操作しても、片方が選んだ未送信の
+--      候補が、もう片方の送信に紛れ込まない（admin_visit_slot_selectionsが
+--      選んだ本人＝created_by単位で分離されているため）。
+--
+-- ============================================================================
+-- 0. 準備（必要なアカウント・画面）
+-- ============================================================================
+-- 必要なアカウント:
+--   - platform_admins（責任者）1名: 1件目の受付案件の担当者にする。
+--   - platform_admins以外の有効なadmin_staff（一般の運営スタッフ）1名: 2件目の
+--     受付案件の担当者にする（status='active'であること）。
+--   - もう1名の運営担当者（上記のいずれでも可）: ステップ3gの同時操作検証用。
+--   - 美容師アカウント1名（候補日時の相手になる・または対象店舗のスタッフ）。
+--   - サロン（店舗）アカウント1名（company_owner/company_admin/recruiting_admin、
+--     またはその店舗のstore_manager/recruiterロール）。
+-- 開く画面:
+--   - 運営: /admin/visit-requests（一覧）→ /admin/visit-requests/{id}（詳細。
+--     三者間調整パネル「①サロンへ連絡する」「③候補を記録する」、
+--     「この受付の連絡を作る」がある）。
+--   - 美容師・サロン: /messages/{threadId}（運営から届いた連絡を開く画面。
+--     候補日時があれば「候補日時」セクションが表示される）。
+--
+-- ============================================================================
+-- ステップ1: 適用前の現状を記録する。
+-- ============================================================================
+--   0138_preapply_check.sqlを検証DBで実行し、結果を保存する
+--   （特に7b・10b・10e・12は、0138が書き換える関数の「適用前の本文」・
+--   メール送信が有効かどうかとして、ロールバック後の比較・段階3の判断に使うため、
+--   必ず保存しておくこと）。
+--
+-- ============================================================================
+-- ステップ2: 0138を適用する。
+-- ============================================================================
+--   0138_admin_visit_request_thread_link.draft.sqlを検証DBに適用する。
+--
+-- ============================================================================
+-- ステップ3: 実データを作成する（アプリのUI操作、検証DB接続環境で）。
+-- ============================================================================
+--   a. 受付案件を1件用意し、担当者(assigned_admin_id)をplatform_admins本人に
+--      割り当てる（1件目）。
+--   b. 別の受付案件を1件用意し、担当者をplatform_admins以外の有効なadmin_staff
+--      （一般の運営スタッフ）に割り当てる（2件目。entitlement拡張の確認用）。
+--   c. さらに別の受付案件を1件用意し、担当者を割り当てない、または無効な
+--      担当者のままにする（3件目。フォールバック経路の確認用）。
+--   d. 1件目の案件で、候補日時を3件（A・B・C）登録し（「③候補を記録する」で
+--      本人の候補として登録）、「①サロンへ連絡する」の候補選択チェックリストで
+--      A・Cだけにチェックしてから送信する。2件目・3件目の案件は、候補を選ばずに
+--      （または全部選んで）連絡を送る。
+--   e. 相手側（サロン）のアカウントで、dの連絡を開き、候補日時のどれかに回答する。
+--      Bに対応する候補は画面に表示されないことを確認する。
+--   f. 別途、各案件で相手側のアカウントから本文のみの返信も1件ずつ送る。
+--   g. ★2人の運営担当者による同時操作の確認（0138_postapply_check.sqlの8g）。
+--      候補D・E・Fを別の案件に登録し、2つのブラウザ・2つの運営アカウントで
+--      同時に候補選択→送信を行い、互いの選択が紛れ込まないことを確認する。
+--
+-- ============================================================================
+-- ステップ4: 実データができた状態で確認する。
+-- ============================================================================
+--   0138_postapply_check.sqlの8d〜8g・9a〜9h2を検証DBで実行し、以下を確認する:
+--   - 1件目（担当者=platform_admins）の返信・候補回答それぞれについて、notificationsに
+--     type='message_received'の行が1件だけ作られ、user_id=担当者、
+--     link_path=/admin/visit-requests/{1件目のid}、entitled=trueになっていること（9a・9d・9h）。
+--   - 2件目（担当者=一般の運営スタッフ）も同様に、user_id=担当者、
+--     正しいlink_path、かつSection Fの拡張によりentitled=trueになっていること（9h）。
+--     ここが0138適用前はentitled=falseだった変化点。
+--   - 3件目（担当者なし/無効）の返信・候補回答それぞれについて、notificationsに
+--     1件だけ作られ、user_idが従来のフォールバック順で解決された運営1名に
+--     なっていること、link_pathも正しい受付案件を指していること（9c）。
+--   - dの案件で、Bのslot_idがadmin_visit_slot_presentationsに入っていないこと、
+--     相手側の画面にBが表示されないこと、Bへの回答が拒否されること（8d・8e）。
+--   - gで、X・Yそれぞれが送ったスレッドに、自分が選んだ候補だけが入っていること（8g）。
+--   - 9iで、visit_request_idに紐づかない通常の運営連絡のentitled判定が
+--     0138適用前と変わっていないこと。
+--   - メールは3段階に分けて記録する（9b・9h・9h2）:
+--     ①送信待ちに登録（notification_email_outboxに行がある）・
+--     ②配信可否の判定を通過（entitled=true）・
+--     ③実際に到着（status='sent'、または実際のメールボックスでの受信確認。
+--     検証環境に送信ワーカーが無ければ「確認不可（環境側の制約）」と明記する）。
+--
+-- ============================================================================
+-- ステップ5: ロールバックする。
+-- ============================================================================
+--   0138_rollback.sqlを検証DBに適用する。
+--
+-- ============================================================================
+-- ステップ6: ロールバック後に確認する。
+-- ============================================================================
+--   a. 履歴が残っていること（件数がステップ4と同じであること）:
+select count(*) as admin_visit_slot_responses_count from public.admin_visit_slot_responses;
+select count(*) as admin_visit_slot_presentations_count from public.admin_visit_slot_presentations;
+select count(*) as message_received_notifications_count
+from public.notifications where type = 'message_received' and related_entity_type = 'admin_message';
+--   b. _notify_on_admin_message()・_email_recipient_entitled()がステップ1で保存した
+--      適用前の本文へ完全に戻っていること（いずれもvisit_request_id・assigned_admin_idへの
+--      言及が無いこと）:
+select pg_get_functiondef(oid) ilike '%assigned_admin_id%' as still_mentions_assigned_admin_id
+from pg_proc where proname = '_notify_on_admin_message' and pronamespace = 'public'::regnamespace;
+select pg_get_functiondef(oid) ilike '%visit_request_id%' as still_mentions_visit_request_id
+from pg_proc where proname = '_email_recipient_entitled' and pronamespace = 'public'::regnamespace;
+--      ↑ いずれもfalseであること。
+--   c. 既存のメッセージ一覧（/admin/messages、p_visit_request_idを渡さない呼び出し）が
+--      元どおり使えること。アプリのUIで実際に開いて確認するほか、同じ呼び出しを
+--      SQLでも模してエラーが出ないことを確認する:
+select admin_list_threads(p_limit := 20) is not null as admin_list_threads_6arg_call_ok;
+--   d. ステップ3で作った受付案件・スレッド自体（admin_visit_requests・admin_threads・
+--      admin_messages）が消えていないこと（ロールバックはこれらを一切変更しないため、
+--      0件になっていたら別の問題が起きている）:
+select count(*) as admin_messages_count from public.admin_messages;
+--   e. admin_visit_slot_selectionsがDROPされていること（ステージング表のため、
+--      これは履歴ではないので消えて正常）:
+select to_regclass('public.admin_visit_slot_selections') as should_be_null;
+--
+-- ============================================================================
+-- ステップ7: 結果を報告する。
+-- ============================================================================
+--   ステップ4・ステップ6の結果（件数・宛先・link_path・entitlementの挙動・
+--   メールの3段階・同時操作の結果）をまとめて報告する。本番への適用・pushは
+--   この報告の確認・承認を待つこと。

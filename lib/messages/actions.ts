@@ -45,6 +45,25 @@ export async function inboxReplyAction(fd: FormData): Promise<ActionResult> {
   return { ok: true };
 }
 
+/** 候補日時を選ぶ／「いずれも難しい」と回答する（相手側、0138）。rid（送信ID）は呼び出し元が1回ごとに新しく発行する。 */
+export async function inboxRespondVisitSlotsAction(input: { rid: string; threadId: string; response: "selected" | "none_work"; chosenSlotId: string | null }): Promise<ActionResult> {
+  const { rid, threadId, response, chosenSlotId } = input;
+  if (!isUuid(rid) || !isUuid(threadId)) return fail("画面を開き直してください。");
+  if (response !== "selected" && response !== "none_work") return fail("回答を確認してください。");
+  if (response === "selected" && (!chosenSlotId || !isUuid(chosenSlotId))) return fail("候補日時を選んでください。");
+  const supabase = await createClient();
+  const cardBlock = await salonCardBlockMessage(supabase);
+  if (cardBlock) return fail(cardBlock);
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return fail("ログインし直してください。");
+  const res = await rpc<unknown>(supabase, "inbox_respond_visit_slots", {
+    p_rid: rid, p_thread_id: threadId, p_response: response, p_chosen_slot_id: response === "selected" ? chosenSlotId : null,
+  });
+  if (!res.ok) return fail(res.message);
+  revalidatePath(`/messages/${threadId}`); revalidatePath("/messages");
+  return { ok: true };
+}
+
 /** 完了・再開（本文なし・同じ操作を繰り返しても結果は同じ）。失敗は画面上部に表示して同じ画面へ戻る。 */
 export async function setThreadStatusAction(fd: FormData) {
   const thread = s(fd, "thread_id"), status = s(fd, "status");

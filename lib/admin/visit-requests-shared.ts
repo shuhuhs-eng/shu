@@ -84,6 +84,7 @@ export function visitErrorMessage(m: string): string {
     [/invalid response/, "サロンの回答を選んでください。"],
     [/too many slots/, "日程候補は最大5件までです。"],
     [/invalid party/, "相手（美容師・サロン）を選んでください。"],
+    [/slot does not belong to this request\/party/, "選んだ候補が古いため、候補一覧を開き直してから選び直してください。"],
     [/time can be set while/, "時刻は「日程調整中」または「日程確定」のときに設定できます。"],
     [/date and time must be confirmed/, "実施日と時刻を確定してから、双方へ連絡してください。"],
     [/offer message is not pending/, "このオファーの文面はすでに確認済みです。"],

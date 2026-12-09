@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { assignVisitRequest, createVisitThread, recordVisitConfirmation, updateVisitRequest } from "@/lib/admin/visit-requests-actions";
+import { assignVisitRequest, createVisitThread, recordVisitConfirmation, setVisitSlotSelection, updateVisitRequest } from "@/lib/admin/visit-requests-actions";
 import { CLOSED_REASON_LABELS, CONFIRM_LABELS, NEXT_STATUSES, STATUS_LABELS, kindHasFee, type VisitDetail } from "@/lib/admin/visit-requests-shared";
 
 const sel = "min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 text-[13px]";
 const btn = "min-h-[44px] rounded-full bg-ink px-5 text-[13px] font-semibold text-white disabled:opacity-50";
 
 /** 状態の更新・実施後の確認記録（運営のみ）。画面の選択肢は目安で、最終判断はDB。更新時刻が違えば「他の担当者が先に更新」と表示して上書きしない。 */
-export function VisitRequestPanel({ d, mergeCandidates, meId, assignees }: { d: VisitDetail; mergeCandidates: { id: string; label: string }[]; meId: string; assignees: { id: string; label: string }[] | null }) {
+type SlotOption = { id: string; starts_at: string; note: string | null };
+export function VisitRequestPanel({ d, mergeCandidates, meId, assignees, stylistSlotOptions, salonSlotOptions }: { d: VisitDetail; mergeCandidates: { id: string; label: string }[]; meId: string; assignees: { id: string; label: string }[] | null; stylistSlotOptions: SlotOption[]; salonSlotOptions: SlotOption[] }) {
   const router = useRouter();
   const nexts = NEXT_STATUSES[d.status] ?? [];
   const [status, setStatus] = useState(nexts[0] ?? "");
@@ -29,6 +30,11 @@ export function VisitRequestPanel({ d, mergeCandidates, meId, assignees }: { d: 
   const [tBody, setTBody] = useState("");
   const [tRid] = useState(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : ""));
   const [tDone, setTDone] = useState<string | null>(null);
+  // 候補日時の提示（0138）: 送信前に、相手(tAud)とは反対側の候補から提示する分を選ぶ。
+  // 宛先を切り替えたら選択をリセットする（別の相手の候補を誤って引き継がないため）。
+  const [tSelectedSlots, setTSelectedSlots] = useState<Set<string>>(new Set());
+  const tOppositeParty = tAud === "stylist" ? "salon" : "stylist";
+  const tOppositeSlots = tAud === "stylist" ? salonSlotOptions : stylistSlotOptions;
 
   async function assign() {
     if (busy) return;
@@ -52,9 +58,11 @@ export function VisitRequestPanel({ d, mergeCandidates, meId, assignees }: { d: 
   async function sendThread() {
     if (busy || !tRid) return;
     setBusy(true); setMsg(null);
+    const sel = await setVisitSlotSelection({ visitRequestId: d.id, party: tOppositeParty, slotIds: [...tSelectedSlots] });
+    if (!sel.success) { setBusy(false); setMsg(sel.error); return; }
     const r = await createVisitThread({ requestId: tRid, visitRequestId: d.id, audience: tAud, subject: tSubject, body: tBody });
     setBusy(false);
-    if (r.success) { setTDone(r.id ?? ""); setTSubject(""); setTBody(""); } else setMsg(r.error);
+    if (r.success) { setTDone(r.id ?? ""); setTSubject(""); setTBody(""); setTSelectedSlots(new Set()); } else setMsg(r.error);
   }
   async function confirm() {
     if (busy) return;
@@ -123,9 +131,23 @@ export function VisitRequestPanel({ d, mergeCandidates, meId, assignees }: { d: 
             <p role="status" className="mt-3 text-[12.5px] text-charcoal">連絡を作成しました。{tDone && <a className="underline" href={`/admin/messages/${tDone}`}>連絡を開く</a>}</p>
           ) : (
             <div className="mt-3 grid gap-3">
-              <select value={tAud} onChange={(e) => setTAud(e.target.value as "stylist" | "salon")} className={sel} aria-label="連絡先"><option value="stylist">本人（美容師）へ</option><option value="salon">対象サロンへ</option></select>
+              <select value={tAud} onChange={(e) => { setTAud(e.target.value as "stylist" | "salon"); setTSelectedSlots(new Set()); }} className={sel} aria-label="連絡先"><option value="stylist">本人（美容師）へ</option><option value="salon">対象サロンへ</option></select>
               <input value={tSubject} onChange={(e) => setTSubject(e.target.value)} maxLength={120} placeholder="件名" aria-label="件名" className={sel} />
               <textarea value={tBody} onChange={(e) => setTBody(e.target.value)} maxLength={4000} placeholder="本文" aria-label="本文" className="min-h-24 w-full rounded-xl border border-line bg-surface px-3 py-2 text-[13px]" />
+              {tOppositeSlots.length > 0 && (
+                <div className="grid gap-1 rounded-xl border border-line bg-surface2 p-3">
+                  <p className="text-[11.5px] font-semibold text-ink">提示する候補日時（{tAud === "stylist" ? "サロン" : "本人"}の候補から選ぶ・任意）</p>
+                  <p className="text-[11px] text-sub">チェックした候補だけが相手の受信画面に表示されます。選ばなければ候補日時は提示されません。</p>
+                  {tOppositeSlots.map((s) => (
+                    <label key={s.id} className="flex min-h-[36px] items-center gap-2 text-[12px] text-charcoal">
+                      <input type="checkbox" checked={tSelectedSlots.has(s.id)} disabled={busy}
+                        onChange={(e) => setTSelectedSlots((prev) => { const next = new Set(prev); if (e.target.checked) next.add(s.id); else next.delete(s.id); return next; })} />
+                      {new Date(s.starts_at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" })}
+                      {s.note && <span className="text-sub">（{s.note}）</span>}
+                    </label>
+                  ))}
+                </div>
+              )}
               <button type="button" disabled={busy || !tSubject.trim() || !tBody.trim()} onClick={() => void sendThread()} className={btn}>連絡を作成する</button>
             </div>)}
         </section>

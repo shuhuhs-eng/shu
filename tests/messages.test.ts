@@ -64,7 +64,8 @@ test("サーバー処理: 送信IDをDBへ渡し、失敗は結果として返�
   const a = src("lib/messages/actions.ts") + src("lib/messages/thread-create-action.ts");
   for (const fn of ["admin_create_thread", "admin_post_message", "inbox_reply"]) assert.ok(a.includes(`"${fn}"`));
   assert.equal((a.match(/p_request_id: rid/g) ?? []).length, 3);
-  assert.equal((a.match(/Promise<ActionResult>/g) ?? []).length, 3);
+  // 0138: inboxRespondVisitSlotsAction（候補日時への回答）を追加。p_rid方式のため上のp_request_id集計には含まれない。
+  assert.equal((a.match(/Promise<ActionResult>/g) ?? []).length, 4);
   assert.doesNotMatch(src("lib/messages/thread-create-action.ts"), /redirect\(/);
   assert.match(a, /isUuid\(rid\)/);
 });
