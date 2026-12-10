@@ -62,3 +62,16 @@ export function parseVisitPreferences(values: readonly string[], now: number = D
 export function isInvalidVisitPreferencesError(e: { message?: string } | null | undefined): boolean {
   return /invalid visit preferences/i.test(e?.message ?? "");
 }
+
+const DB_REASON_MESSAGES: ReadonlyArray<[RegExp, string]> = [
+  [/: duplicate slots/i, VISIT_PREFERENCE_ERRORS.duplicate],
+  [/: slot not in future/i, VISIT_PREFERENCE_ERRORS.past],
+  [/: too many slots/i, VISIT_PREFERENCE_ERRORS.tooMany],
+  [/: no slots/i, VISIT_PREFERENCE_ERRORS.empty],
+  [/: invalid slot/i, VISIT_PREFERENCE_ERRORS.invalid],
+];
+/** DBが拒否した理由（'invalid visit preferences: …'）→ 画面と同じ文言。理由が無い・不明なら汎用の文言。 */
+export function visitPreferencesDbErrorMessage(e: { message?: string } | null | undefined): string {
+  const message = e?.message ?? "";
+  return DB_REASON_MESSAGES.find(([re]) => re.test(message))?.[1] ?? INVALID_VISIT_PREFERENCES;
+}

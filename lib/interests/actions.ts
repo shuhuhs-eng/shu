@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { RECRUITING_PAUSED_MESSAGE, isRecruitingPausedError } from "@/lib/contracts/recruiting-access";
 import { logError } from "@/lib/security/log";
 import { isInterestKind, isMissingRpcError, type InterestKind } from "@/lib/interests/kinds";
-import { INVALID_VISIT_PREFERENCES, isInvalidVisitPreferencesError, parseVisitPreferences } from "@/lib/interests/visit-preferences";
+import { isInvalidVisitPreferencesError, parseVisitPreferences, visitPreferencesDbErrorMessage } from "@/lib/interests/visit-preferences";
 
 const GENERIC_ERROR = "送信できませんでした。もう一度お試しください";
 const TRIAL_UNAVAILABLE = "体験入店の希望は、現在準備中です。しばらくしてからお試しください";
@@ -45,7 +45,7 @@ export async function setStoreInterestAction(
     if (prefError) {
       logError("setStoreInterestAction:visit_preferences", prefError);
       if (isRecruitingPausedError(prefError.message)) return { success: false, error: RECRUITING_PAUSED_MESSAGE };
-      if (isInvalidVisitPreferencesError(prefError)) return { success: false, error: INVALID_VISIT_PREFERENCES };
+      if (isInvalidVisitPreferencesError(prefError)) return { success: false, error: visitPreferencesDbErrorMessage(prefError) };
       return { success: false, error: GENERIC_ERROR };
     }
     revalidatePath(`/stylist/salons/${parsedStoreId.data}`);

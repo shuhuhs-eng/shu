@@ -1,5 +1,74 @@
 begin;
 
+-- 再実行・途中適用の判定（何も削除・上書きしない）。
+--   未適用（0139の表・関数が1つも無い）→ このまま適用する。
+--   適用済み（表・関数5つ・RLS・実行権限がすべて想定どおり）→ 何も変更せず中止する。保存済みの希望日時はそのまま。
+--   一部だけある・権限などが想定と違う → 途中まで適用された状態として中止する。成功扱いにせず、自動で補完・削除もしない。
+do $$
+declare
+  v_fns constant text[] := array[
+    'public._validate_visit_preferences(timestamptz[])',
+    'public.respond_scout_with_visit_preferences(uuid,text,timestamptz[])',
+    'public.send_store_interest_with_visit_preferences(uuid,text,timestamptz[])',
+    'public.admin_get_visit_preferences(uuid)',
+    'public.inbox_get_visit_stylist_profile(uuid)'];
+  v_names constant text[] := array['_validate_visit_preferences', 'respond_scout_with_visit_preferences',
+    'send_store_interest_with_visit_preferences', 'admin_get_visit_preferences', 'inbox_get_visit_stylist_profile'];
+  v_present text[] := '{}';
+  v_missing text[] := '{}';
+  v_problems text[] := '{}';
+  v_other int;
+  v_rows bigint;
+  f text;
+begin
+  if to_regclass('public.visit_request_preferences') is not null then
+    v_present := v_present || 'public.visit_request_preferences'::text;
+  else
+    v_missing := v_missing || 'public.visit_request_preferences'::text;
+  end if;
+  foreach f in array v_fns loop
+    if to_regprocedure(f) is not null then v_present := v_present || f; else v_missing := v_missing || f; end if;
+  end loop;
+  -- 同名で引数の違う関数（手作業で作られたもの等）も、途中の状態として扱う。
+  select count(*) into v_other from pg_proc p
+    where p.pronamespace = 'public'::regnamespace and p.proname = any(v_names)
+      and p.oid <> all(array(select to_regprocedure(x)::oid from unnest(v_fns) x where to_regprocedure(x) is not null));
+  if v_other > 0 then v_problems := v_problems || format('同名で引数の違う関数が%s件あります', v_other); end if;
+
+  if cardinality(v_present) = 0 and cardinality(v_problems) = 0 then
+    return;   -- 未適用: このまま適用する
+  end if;
+
+  if cardinality(v_missing) = 0 then
+    if not (select relrowsecurity from pg_class where oid = 'public.visit_request_preferences'::regclass) then
+      v_problems := v_problems || 'visit_request_preferences のRLSが無効です'::text;
+    end if;
+    if has_table_privilege('authenticated', 'public.visit_request_preferences', 'select,insert,update,delete')
+       or has_table_privilege('anon', 'public.visit_request_preferences', 'select,insert,update,delete') then
+      v_problems := v_problems || 'visit_request_preferences に直接の読み書き権限が付いています'::text;
+    end if;
+    if has_function_privilege('authenticated', v_fns[1], 'execute') then
+      v_problems := v_problems || '_validate_visit_preferences に実行権限が付いています'::text;
+    end if;
+    foreach f in array v_fns[2:5] loop
+      if not has_function_privilege('authenticated', f, 'execute') or has_function_privilege('anon', f, 'execute') then
+        v_problems := v_problems || format('%s の実行権限が想定と違います', f);
+      end if;
+    end loop;
+    if cardinality(v_problems) = 0 then
+      execute 'select count(*) from public.visit_request_preferences' into v_rows;
+      raise exception '0139 適用済み: 変更は行っていません（再実行は不要です）。保存済みの希望日時 % 件はそのまま残っています。', v_rows;
+    end if;
+  end if;
+
+  raise exception '0139 中止（途中まで適用された状態）: 成功扱いにせず、何も変更していません。既存の希望日時も削除していません。'
+    using detail = format('あるもの: %s / ないもの: %s / 想定と違う点: %s',
+      coalesce(nullif(array_to_string(v_present, ', '), ''), 'なし'),
+      coalesce(nullif(array_to_string(v_missing, ', '), ''), 'なし'),
+      coalesce(nullif(array_to_string(v_problems, ', '), ''), 'なし')),
+    hint = '自動では補完しません。どの段階で止まったかを確認し、足りないものだけを個別に作るか、運営責任者の判断で戻してください。';
+end $$;
+
 create table public.visit_request_preferences (
   id uuid primary key default gen_random_uuid(),
   scout_id uuid unique references public.scouts(id) on delete cascade,
@@ -11,14 +80,26 @@ create table public.visit_request_preferences (
 alter table public.visit_request_preferences enable row level security;
 revoke all on public.visit_request_preferences from public, anon, authenticated;
 
+-- 拒否するときは理由を区別する。どの理由でも先頭は 'invalid visit preferences'（アプリはこの先頭で判定し、': '以降で文言を選ぶ）。
 create function public._validate_visit_preferences(p_slots timestamptz[]) returns void
 language plpgsql set search_path = public, pg_temp as $$
 begin
-  if coalesce(cardinality(p_slots), 0) not between 1 and 5
-     or exists (select 1 from unnest(p_slots) s where s is null or not isfinite(s) or s <= now())
-     or (select count(distinct s) from unnest(p_slots) s) <> cardinality(p_slots)
-  then
-    raise exception 'invalid visit preferences';
+  if coalesce(cardinality(p_slots), 0) = 0 then
+    raise exception 'invalid visit preferences: no slots' using errcode = '22023';
+  end if;
+  if cardinality(p_slots) > 5 then
+    raise exception 'invalid visit preferences: too many slots' using errcode = '22023';
+  end if;
+  if exists (select 1 from unnest(p_slots) s where s is null or not isfinite(s)) then
+    raise exception 'invalid visit preferences: invalid slot' using errcode = '22023';
+  end if;
+  if exists (select 1 from unnest(p_slots) s where s <= now()) then
+    raise exception 'invalid visit preferences: slot not in future' using errcode = '22023';
+  end if;
+  if (select count(distinct s) from unnest(p_slots) s) <> cardinality(p_slots) then
+    raise exception 'invalid visit preferences: duplicate slots' using errcode = '22023',
+      detail = (select string_agg(to_char(s at time zone 'Asia/Tokyo', 'YYYY-MM-DD HH24:MI'), ', ')
+                  from (select s from unnest(p_slots) s group by s having count(*) > 1) d) || '（日本時間）が重複しています';
   end if;
 end $$;
 

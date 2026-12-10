@@ -10,7 +10,7 @@ import { isDiagnosisIncompleteError, STORE_DIAGNOSIS_INCOMPLETE_SCOUT } from "@/
 import { scoutLedgerEnabled } from "@/lib/billing/hire-flags";
 import { ledgerSendErrorMessage, nextSendMode, isUnknownOutcome, UNKNOWN_OUTCOME_MESSAGE, type SendRpcError } from "@/lib/billing/scout-send-rules";
 import { cardGateErrorMessage, salonCardBlockMessage } from "@/lib/billing/salon-card-gate";
-import { INVALID_VISIT_PREFERENCES, isInvalidVisitPreferencesError, parseVisitPreferences } from "@/lib/interests/visit-preferences";
+import { isInvalidVisitPreferencesError, parseVisitPreferences, visitPreferencesDbErrorMessage } from "@/lib/interests/visit-preferences";
 import { logError } from "@/lib/security/log";
 
 const sendStoreScoutSchema = z.object({
@@ -137,7 +137,7 @@ export async function respondScout(
     }));
     if (error) {
       logError("respondScout:visit_preferences", error);
-      return { success: false, error: isInvalidVisitPreferencesError(error) ? INVALID_VISIT_PREFERENCES : "回答と希望日時を保存できませんでした。時間をおいて、もう一度お試しください。" };
+      return { success: false, error: isInvalidVisitPreferencesError(error) ? visitPreferencesDbErrorMessage(error) : "回答と希望日時を保存できませんでした。時間をおいて、もう一度お試しください。" };
     }
   } else {
     ({ error } = await supabase.rpc("respond_scout", {
