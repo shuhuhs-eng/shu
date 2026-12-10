@@ -30,9 +30,9 @@ const U = (n: number) => `${String(n).repeat(8)}-${String(n).repeat(4)}-4${Strin
 test("希望は3種類に統一: サロン見学・体験入店・面接（美容師の表示文言）", () => {
   assert.deepEqual([...K.INTEREST_KINDS], ["visit", "trial", "interview"]);
   assert.equal(K.INTEREST_KIND_LABELS.visit, "サロン見学をしたい");
-  assert.equal(K.INTEREST_KIND_LABELS.trial, "体験入店をしたい");
+  assert.equal(K.INTEREST_KIND_LABELS.trial, "体験勤務をしてみたい");
   assert.equal(K.INTEREST_KIND_LABELS.interview, "面接をしたい");
-  assert.deepEqual(O.SCOUT_RESPONSE_OPTIONS.map((o: { label: string }) => o.label).slice(0, 3), ["サロン見学をしたい", "体験入店をしたい", "面接をしたい"]);
+  assert.deepEqual(O.SCOUT_RESPONSE_OPTIONS.map((o: { label: string }) => o.label).slice(0, 3), ["サロン見学をしたい", "体験勤務をしてみたい", "面接をしたい"]);
   assert.deepEqual([...S.VISIT_KINDS], ["visit", "trial", "interview"]);
   assert.equal(S.KIND_LABELS.interview, "面接");
   assert.ok(O.isVisitOrTrialRequest("interview_requested") && O.isPositiveScoutResponse("interview_requested"));
@@ -144,7 +144,7 @@ test("運営への通知: メールの種類が定義され、本文に個人名
 
 test("マニュアル: 3種類の希望・運営への通知・件数・料金（面接なし）・補足確認を記載", () => {
   const m = src("lib/admin/manual-content.ts");
-  for (const k of ["サロン見学をしたい", "体験入店をしたい", "面接をしたい", "まず運営に届き", "新規希望（未受付）", "サロンの回答待ち", "日程調整中", "実施確認待ち", "請求待ち", "面接のみでは料金は発生しません", "オファーの補足確認", "成果条件の文", "運営が確認中です", "/admin/offer-messages"]) assert.ok(m.includes(k), k);
+  for (const k of ["サロン見学をしたい", "体験勤務をしてみたい", "面接をしたい", "まず運営に届き", "新規希望（未受付）", "サロンの回答待ち", "日程調整中", "実施確認待ち", "請求待ち", "面接のみでは料金は発生しません", "オファーの補足確認", "成果条件の文", "運営が確認中です", "/admin/offer-messages"]) assert.ok(m.includes(k), k);
 });
 
 // ---- 0136: 希望・オファー送信時の通知（定型文・個人情報なし）----

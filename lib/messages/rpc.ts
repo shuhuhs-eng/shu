@@ -67,3 +67,17 @@ export const adminGetVisitSlotResponses = (s: Supa, requestId: string) =>
   guardUuid(requestId)
     ? rpc<AdminVisitSlotResponse[]>(s, "admin_get_visit_slot_responses", { p_request_id: requestId })
     : Promise.resolve<Result<AdminVisitSlotResponse[]>>({ ok: false, reason: "not_found", message: mapMessageError("thread not found") });
+
+// ---- 見学・体験勤務の希望日時（0139） ----
+/** 運営のみ。受付案件に紐づく本人の希望日時（ISO文字列、無ければ空配列）。 */
+export const adminGetVisitPreferences = (s: Supa, requestId: string) =>
+  guardUuid(requestId)
+    ? rpc<string[] | null>(s, "admin_get_visit_preferences", { p_visit_request_id: requestId }).then((r): Result<string[]> =>
+        r.ok ? { ok: true, data: Array.isArray(r.data) ? r.data.filter((v): v is string => typeof v === "string") : [] } : r)
+    : Promise.resolve<Result<string[]>>({ ok: false, reason: "not_found", message: mapMessageError("thread not found") });
+
+/** 受信者（ログイン中のサロン担当者）の権限で、運営が取り次いだ見学連絡の美容師の公開プロフィールを取得する。該当なしはnull。 */
+export const inboxGetVisitStylistProfile = (s: Supa, threadId: string) =>
+  guardUuid(threadId)
+    ? rpc<Record<string, unknown> | null>(s, "inbox_get_visit_stylist_profile", { p_thread_id: threadId })
+    : Promise.resolve<Result<Record<string, unknown> | null>>({ ok: false, reason: "not_found", message: mapMessageError("thread not found") });

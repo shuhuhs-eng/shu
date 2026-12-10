@@ -14,7 +14,7 @@ export type ScoutTemplateType = keyof typeof SCOUT_TEMPLATES;
 // 美容師が送れる返信の選択肢（0135で3種類の希望に統一）。「話を聞いてみたい」(interested)・「条件をもう少し知りたい」(question) は新規には送れない（過去の返信としてのみ表示。読み替えない）。希望はまず運営に届く。
 export const SCOUT_RESPONSE_OPTIONS = [
   { value: "visit_requested", label: "サロン見学をしたい" },
-  { value: "trial_requested", label: "体験入店をしたい" },
+  { value: "trial_requested", label: "体験勤務をしてみたい" },
   { value: "interview_requested", label: "面接をしたい" },
   { value: "considering", label: "今は検討中" },
   { value: "declined", label: "今回は見送る" },
@@ -27,7 +27,7 @@ export type ScoutResponseType = (typeof SCOUT_RESPONSE_OPTIONS)[number]["value"]
 export const SCOUT_RESPONSE_LABELS: Record<string, string> = {
   no_response: "回答待ち",
   visit_requested: "サロン見学をしたい",
-  trial_requested: "体験入店をしたい",
+  trial_requested: "体験勤務をしてみたい",
   interview_requested: "面接をしたい",
   interested: "話を聞いてみたい（以前の返信）",
   question: "条件をもう少し知りたい（以前の返信）",

@@ -9,7 +9,7 @@ import { RECRUITING_PAUSED_MESSAGE } from "@/lib/contracts/recruiting-access";
 import { SCOUT_TEMPLATES, SCOUT_RESPONSE_LABELS, type ScoutTemplateType } from "@/lib/scouts/options";
 import { StylistPublicView } from "@/components/profile/stylist-public-view";
 import { AgeRequestControl } from "@/components/age-disclosure/age-request-control";
-import { formatAgeLabel } from "@/lib/profile/birth-date";
+import { toStylistPublicViewData } from "@/lib/scouts/public-view-data";
 import { MATCH_AXIS_LABELS } from "@/lib/matching/types";
 import type { StoreStylistMatchResult } from "@/lib/matching/types";
 import type { PublicStylistForScout } from "@/lib/scouts/types";
@@ -85,25 +85,7 @@ export function StoreStylistCard({ storeId, stylist, match, latestScout, recruit
     <div className="rounded-2xl border border-line bg-surface p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <StylistPublicView
-            data={{
-              publicName: stylist.public_name,
-              prefecture: stylist.prefecture,
-              currentPosition: stylist.current_position,
-              experienceYears: stylist.experience_years,
-              desiredWorkLocation: stylist.desired_work_location,
-              jobChangeIntent: stylist.job_change_intent,
-              specialties: stylist.specialties,
-              bio: stylist.bio,
-              // 0070適用後のRPCだけが返す項目。キーが無い（未適用）ときは従来の項目だけを表示する。
-              extended: "employment_type" in stylist,
-              avatarUrl,
-              employmentType: stylist.employment_type ?? null,
-              instagramHandle: stylist.instagram_handle ?? null,
-              valuePriorities: stylist.value_priorities ?? null,
-              ageLabel: formatAgeLabel(stylist),
-            }}
-          />
+          <StylistPublicView data={toStylistPublicViewData(stylist, avatarUrl)} />
         </div>
         {match?.available && (
           <div className="shrink-0 rounded-full px-3 py-1.5 text-center" style={{ backgroundColor: "#EAF3EC" }}>

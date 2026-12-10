@@ -9,7 +9,7 @@ export type InterestKind = (typeof INTEREST_KINDS)[number];
 
 export const INTEREST_KIND_LABELS: Record<InterestKind, string> = {
   visit: "サロン見学をしたい",
-  trial: "体験入店をしたい",
+  trial: "体験勤務をしてみたい",
   interview: "面接をしたい",
 };
 export const INTEREST_KIND_CANCEL_LABELS: Record<InterestKind, string> = {

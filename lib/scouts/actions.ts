@@ -10,6 +10,8 @@ import { isDiagnosisIncompleteError, STORE_DIAGNOSIS_INCOMPLETE_SCOUT } from "@/
 import { scoutLedgerEnabled } from "@/lib/billing/hire-flags";
 import { ledgerSendErrorMessage, nextSendMode, isUnknownOutcome, UNKNOWN_OUTCOME_MESSAGE, type SendRpcError } from "@/lib/billing/scout-send-rules";
 import { cardGateErrorMessage, salonCardBlockMessage } from "@/lib/billing/salon-card-gate";
+import { INVALID_VISIT_PREFERENCES, isInvalidVisitPreferencesError, parseVisitPreferences } from "@/lib/interests/visit-preferences";
+import { logError } from "@/lib/security/log";
 
 const sendStoreScoutSchema = z.object({
   storeId: z.string().uuid(),
@@ -112,6 +114,8 @@ const respondScoutSchema = z
     response: z.enum(["visit_requested", "trial_requested", "interview_requested", "considering", "declined"]),
     // 0135: 自由記入の返信文は受け付けない（サロンへの連絡は運営を介する）。互換のため項目だけ残し、常に null。
     responseMessage: z.string().trim().max(1000).nullable(),
+    // 0139: 見学・体験勤務の希望日時（datetime-local・日本時間）。見学・体験勤務では必須、それ以外では使わない。
+    preferredSlots: z.array(z.string().max(40)).max(10).optional(),
   });
 
 export async function respondScout(
@@ -120,11 +124,28 @@ export async function respondScout(
   const parsed = respondScoutSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "回答を確認してください。" };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("respond_scout", {
-    p_scout_id: parsed.data.scoutId,
-    p_response: parsed.data.response,
-    p_response_message: parsed.data.responseMessage,
-  });
+  const { scoutId, response } = parsed.data;
+  let error: { code?: string; message: string } | null;
+  if (response === "visit_requested" || response === "trial_requested") {
+    // 見学・体験勤務は希望日時と一緒に1つのRPCで保存する（日時なしの返信だけが成功する状態を作らない。旧RPCへは戻さない）。
+    const slots = parseVisitPreferences(parsed.data.preferredSlots ?? []);
+    if (!slots.ok) return { success: false, error: slots.error };
+    ({ error } = await supabase.rpc("respond_scout_with_visit_preferences", {
+      p_scout_id: scoutId,
+      p_response: response,
+      p_slots: slots.slots,
+    }));
+    if (error) {
+      logError("respondScout:visit_preferences", error);
+      return { success: false, error: isInvalidVisitPreferencesError(error) ? INVALID_VISIT_PREFERENCES : "回答と希望日時を保存できませんでした。時間をおいて、もう一度お試しください。" };
+    }
+  } else {
+    ({ error } = await supabase.rpc("respond_scout", {
+      p_scout_id: scoutId,
+      p_response: response,
+      p_response_message: parsed.data.responseMessage,
+    }));
+  }
   if (error) return { success: false, error: "回答を保存できませんでした。" };
   revalidatePath("/stylist/mypage");
   revalidatePath("/stylist/scouts");

@@ -1510,6 +1510,25 @@ export type Database = {
         Args: { p_scout_id: string; p_response: string; p_response_message: string | null };
         Returns: Database["public"]["Tables"]["scouts"]["Row"];
       };
+      // 0139: 見学・体験勤務の希望日時（1〜5件・将来・重複なし。p_slotsはtimestamptz[]）。返信／希望と日時を1トランザクションで保存する。
+      respond_scout_with_visit_preferences: {
+        Args: { p_scout_id: string; p_response: "visit_requested" | "trial_requested"; p_slots: string[] };
+        Returns: undefined;
+      };
+      send_store_interest_with_visit_preferences: {
+        Args: { p_store_id: string; p_kind: "visit" | "trial"; p_slots: string[] };
+        Returns: undefined;
+      };
+      // 0139: 運営のみ。受付（admin_visit_requests）に紐づく本人の希望日時。無ければ空配列。
+      admin_get_visit_preferences: {
+        Args: { p_visit_request_id: string };
+        Returns: string[];
+      };
+      // 0139: 運営が取り次いだ見学連絡（audience=salon）の受信者だけが、その案件の美容師の公開プロフィールを取得できる。該当なしはnull。
+      inbox_get_visit_stylist_profile: {
+        Args: { p_thread_id: string };
+        Returns: Record<string, unknown> | null;
+      };
       mark_notification_read: {
         Args: { p_notification_id: string };
         Returns: Database["public"]["Tables"]["notifications"]["Row"];

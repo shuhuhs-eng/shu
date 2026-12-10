@@ -8,7 +8,7 @@ import { VisitRequestPanel } from "@/components/admin/visit-request-panel";
 import { VisitCoordinationPanel } from "@/components/admin/visit-coordination-panel";
 import { listVisitSlotsForParty } from "@/lib/admin/visit-requests-actions";
 import { VisitRequestThreadSection } from "@/components/admin/visit-request-thread-section";
-import { adminGetThread, adminGetVisitSlotResponses, adminListThreads } from "@/lib/messages/rpc";
+import { adminGetThread, adminGetVisitPreferences, adminGetVisitSlotResponses, adminListThreads } from "@/lib/messages/rpc";
 import { listPartyReports } from "@/lib/party-reports/actions";
 import { ADMIN_STATE_LABELS, RESULT_LABELS } from "@/lib/party-reports/shared";
 import { AdminPartyReportActions } from "@/components/party-reports/admin-party-report-actions";
@@ -68,9 +68,11 @@ export default async function AdminVisitRequestDetail({ params }: Props) {
   const slotResponsesRes = await adminGetVisitSlotResponses(supabase, d.id);
 
   // 候補日時の選択（0138）。候補選択UIがidを取得するために使う（0138未適用なら空配列）。
-  const [stylistSlotsRes, salonSlotsRes] = await Promise.all([
+  // 本人が送信時に入力した希望日時（0139）。取得に失敗したときは「希望なし」と見せない。
+  const [stylistSlotsRes, salonSlotsRes, preferencesRes] = await Promise.all([
     listVisitSlotsForParty({ visitRequestId: d.id, party: "stylist" }),
     listVisitSlotsForParty({ visitRequestId: d.id, party: "salon" }),
+    adminGetVisitPreferences(supabase, d.id),
   ]);
   const stylistSlotOptions = stylistSlotsRes.success ? stylistSlotsRes.slots : [];
   const salonSlotOptions = salonSlotsRes.success ? salonSlotsRes.slots : [];
@@ -98,7 +100,7 @@ export default async function AdminVisitRequestDetail({ params }: Props) {
           <AdminPartyReportActions row={report} />
         </section>
       )}
-      <VisitCoordinationPanel key={`${d.updated_at}:${d.salon_notified_at ?? ""}:${d.salon_responded_at ?? ""}:${d.scheduled_time ?? ""}:${d.schedule_notified_at ?? ""}:${(d.slots ?? []).length}`} d={d} stylistName={stylistName} storeName={storeName} stylistSlotOptions={stylistSlotOptions} />
+      <VisitCoordinationPanel key={`${d.updated_at}:${d.salon_notified_at ?? ""}:${d.salon_responded_at ?? ""}:${d.scheduled_time ?? ""}:${d.schedule_notified_at ?? ""}:${(d.slots ?? []).length}`} d={d} stylistName={stylistName} storeName={storeName} stylistSlotOptions={stylistSlotOptions} preferredSlots={preferencesRes.ok ? preferencesRes.data : null} />
       {threadsRes.ok && <VisitRequestThreadSection threads={threadDetails} />}
       {slotResponsesRes.ok && slotResponsesRes.data.length > 0 && (
         <section className="mt-6 rounded-2xl border border-line bg-surface p-4" aria-label="候補日時への回答">

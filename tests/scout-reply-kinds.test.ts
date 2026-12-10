@@ -10,7 +10,7 @@ test("返信の選択肢: 見学・体験入店は別の値で、辞退などの
   assert.ok(!v.includes("interested" as never)); assert.ok(!v.includes("question" as never));
   assert.notEqual(SCOUT_RESPONSE_LABELS.visit_requested, SCOUT_RESPONSE_LABELS.trial_requested);
   assert.equal(SCOUT_RESPONSE_LABELS.visit_requested, "サロン見学をしたい");
-  assert.equal(SCOUT_RESPONSE_LABELS.trial_requested, "体験入店をしたい");
+  assert.equal(SCOUT_RESPONSE_LABELS.trial_requested, "体験勤務をしてみたい");
   assert.equal(SCOUT_RESPONSE_LABELS.interview_requested, "面接をしたい");
 });
 
@@ -40,7 +40,7 @@ test("静的検査: 確認文言に「日程や参加はまだ確定しません
   const card = readFileSync("components/scouts/stylist-scout-card.tsx", "utf8");
   assert.match(card, /日程や参加は確定していません/);
   assert.match(card, /サロン見学をしたい/);
-  assert.match(card, /体験入店をしたい/);
+  assert.match(card, /体験勤務をしてみたい/);
   assert.match(card, /面接をしたい/);
   assert.match(card, /まず運営に届きます/);
   const page = readFileSync("app/salon/stores/[storeId]/scouts/page.tsx", "utf8");

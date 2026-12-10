@@ -25,13 +25,39 @@ const K = require("../lib/interests/kinds");
 const reset = () => { env.calls = []; env.errFor = {}; env.revalidated = []; };
 const S = "11111111-1111-4111-8111-111111111111";
 const MISSING = { code: "PGRST202", message: "Could not find the function public.set_store_interest_v2" };
+const FUTURE = ["2090-05-21T11:30", "", "2090-05-22T14:00"];   // 空欄は除外される
+const FUTURE_SLOTS = ["2090-05-21T11:30:00+09:00", "2090-05-22T14:00:00+09:00"];
 
-test("見学・体験入店とも v2 を種別つきで1回だけ呼ぶ（送信・取消）", async () => {
-  for (const kind of ["visit", "trial", "interview"]) for (const on of [true, false]) {
+test("取消（全種別）と面接の送信は v2 を種別つきで1回だけ呼ぶ", async () => {
+  for (const [kind, on] of [["visit", false], ["trial", false], ["interview", false], ["interview", true]] as const) {
     reset();
     const r = await setStoreInterestAction(S, kind, on);
     assert.deepEqual(r, { success: true });
     assert.deepEqual(env.calls, [{ name: "set_store_interest_v2", args: { p_store_id: S, p_kind: kind, p_interested: on } }]);
+  }
+});
+test("0139: 見学・体験勤務の送信は希望日時つきRPCを1回だけ呼ぶ（日本時間・空欄除外）", async () => {
+  for (const kind of ["visit", "trial"]) {
+    reset();
+    const r = await setStoreInterestAction(S, kind, true, FUTURE);
+    assert.deepEqual(r, { success: true });
+    assert.deepEqual(env.calls, [{ name: "send_store_interest_with_visit_preferences", args: { p_store_id: S, p_kind: kind, p_slots: FUTURE_SLOTS } }]);
+  }
+});
+test("0139: 見学・体験勤務は希望日時が無い・不正なら送信しない（DBを呼ばない）", async () => {
+  for (const kind of ["visit", "trial"]) for (const slots of [undefined, [], ["", ""], ["2000-01-01T10:00"], ["2090-05-21T11:30", "2090-05-21T11:30"], ["2090-02-30T10:00"], Array.from({ length: 6 }, (_, i) => `2090-05-2${i}T10:00`)]) {
+    reset();
+    const r = await setStoreInterestAction(S, kind, true, slots);
+    assert.equal(r.success, false);
+    assert.equal(env.calls.length, 0);
+  }
+});
+test("0139: 希望日時の保存に失敗したら、旧RPCで日時なしの送信をしない", async () => {
+  for (const err of [MISSING, { message: "invalid visit preferences" }, { code: "XX000", message: "boom" }]) {
+    reset(); env.errFor.send_store_interest_with_visit_preferences = err;
+    const r = await setStoreInterestAction(S, "visit", true, FUTURE);
+    assert.equal(r.success, false);
+    assert.deepEqual(env.calls.map((c) => c.name), ["send_store_interest_with_visit_preferences"]);
   }
 });
 test("不正な種別・店舗IDはDBへ呼ばない", async () => {
@@ -42,8 +68,8 @@ test("不正な種別・店舗IDはDBへ呼ばない", async () => {
     assert.equal(env.calls.length, 0);
   }
 });
-test("DB未適用: 見学は旧RPCで送信・取消できる", async () => {
-  for (const on of [true, false]) {
+test("DB未適用: 見学の取消は旧RPCで行える", async () => {
+  for (const on of [false]) {
     reset(); env.errFor.set_store_interest_v2 = MISSING;
     const r = await setStoreInterestAction(S, "visit", on);
     assert.deepEqual(r, { success: true });
@@ -54,7 +80,7 @@ test("DB未適用: 見学は旧RPCで送信・取消できる", async () => {
 test("DB未適用: 体験入店・面接は旧RPCへ読み替えず（見学として保存しない）準備中を返す", async () => {
   for (const kind of ["trial", "interview"]) {
     reset(); env.errFor.set_store_interest_v2 = MISSING;
-    const r = await setStoreInterestAction(S, kind, true);
+    const r = await setStoreInterestAction(S, kind, kind === "trial" ? false : true);
     assert.equal(r.success, false);
     assert.deepEqual(env.calls.map((c) => c.name), ["set_store_interest_v2"]);
   }
@@ -63,8 +89,10 @@ test("停止中店舗への新規送信は専用メッセージ（見学・体�
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { RECRUITING_PAUSED_MESSAGE } = require("../lib/contracts/recruiting-access");
   for (const kind of ["visit", "trial", "interview"]) {
-    reset(); env.errFor.set_store_interest_v2 = { message: "recruiting is paused for this organization" };
-    const r = await setStoreInterestAction(S, kind, true);
+    reset();
+    env.errFor.set_store_interest_v2 = { message: "recruiting is paused for this organization" };
+    env.errFor.send_store_interest_with_visit_preferences = { message: "recruiting is paused for this organization" };
+    const r = await setStoreInterestAction(S, kind, true, kind === "interview" ? undefined : FUTURE);
     assert.deepEqual(r, { success: false, error: RECRUITING_PAUSED_MESSAGE });
   }
 });
@@ -124,7 +152,7 @@ const dis = (b: string) => / disabled=""/.test(b);
 const btn = (h: string, kind: string, role: string) => (h.match(new RegExp(`<button[^>]*data-kind="${kind}"[^>]*data-role="${role}"[^>]*>`)) ?? [""])[0];
 test("ボタン: 未送信は2つの送信ボタンが有効、取消ボタンなし", () => {
   const h = html({ status: "known", kinds: { visit: false, trial: false, interview: false } });
-  assert.ok(h.includes("サロン見学をしたい") && h.includes("体験入店をしたい") && h.includes("面接をしたい"));
+  assert.ok(h.includes("サロン見学をしたい") && h.includes("体験勤務をしてみたい") && h.includes("面接をしたい"));
   assert.ok(!dis(btn(h, "visit", "send")) && !dis(btn(h, "trial", "send")) && !dis(btn(h, "interview", "send")));
   assert.ok(h.includes("まず運営に届きます"));
   assert.ok(!h.includes('data-role="cancel"') && !h.includes("interest-unknown"));
@@ -139,7 +167,7 @@ test("ボタン: 送信済みの主ボタンは無効（取消を実行しない
 test("ボタン: 状態不明は未送信と表示せず、送信・取消の全ボタンを止める", () => {
   const h = html({ status: "unknown" });
   assert.ok(h.includes("interest-unknown") && h.includes("送信状況を確認できません"));
-  assert.ok(!h.includes(">サロン見学をしたい<") && !h.includes(">体験入店をしたい<") && !h.includes(">面接をしたい<"));
+  assert.ok(!h.includes(">サロン見学をしたい<") && !h.includes(">体験勤務をしてみたい<") && !h.includes(">面接をしたい<"));
   assert.ok(dis(btn(h, "visit", "send")) && dis(btn(h, "trial", "send")));
   assert.ok(!h.includes('data-role="cancel"'));
 });

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { forwardVisitToSalon, notifyVisitSchedule, recordSalonResponse, recordVisitSlots, setVisitSlotSelection, setVisitTime } from "@/lib/admin/visit-requests-actions";
 import { KIND_LABELS, SALON_RESPONSE_LABELS, kindHasFee, type VisitDetail } from "@/lib/admin/visit-requests-shared";
+import { isoToJstLocal } from "@/lib/interests/visit-preferences";
 
 const sel = "min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 text-[13px]";
 const btn = "min-h-[44px] rounded-full bg-ink px-5 text-[13px] font-semibold text-white disabled:opacity-50";
@@ -15,7 +16,11 @@ const jst = (iso: string) => new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/
  * 三者間の調整（運営のみ）: ①サロンへ連絡 → ②サロンの回答を記録 → ③双方の日程候補を記録 → ④日時の確定（日付は「状態を更新する」）→ ⑤双方へ連絡。
  * 美容師とサロンは直接やり取りしない。連絡は既存の運営連絡（スレッド）で届き、返信は運営が受け取る。画面の順序は目安で、最終判断はDB。
  */
-export function VisitCoordinationPanel({ d, stylistName, storeName, stylistSlotOptions }: { d: VisitDetail; stylistName: string; storeName: string; stylistSlotOptions: { id: string; starts_at: string; note: string | null }[] }) {
+export function VisitCoordinationPanel({ d, stylistName, storeName, stylistSlotOptions, preferredSlots = [] }: {
+  d: VisitDetail; stylistName: string; storeName: string; stylistSlotOptions: { id: string; starts_at: string; note: string | null }[];
+  /** 本人が送信時に入力した希望日時（0139）。null は取得失敗（「希望なし」とは表示しない）。 */
+  preferredSlots?: string[] | null;
+}) {
   const router = useRouter();
   const kind = KIND_LABELS[d.kind] ?? d.kind;
   const finished = d.status === "attended" || d.status === "closed" || !!d.merged_into_request_id;
@@ -49,6 +54,13 @@ export function VisitCoordinationPanel({ d, stylistName, storeName, stylistSlotO
   const [party, setParty] = useState<"stylist" | "salon">("stylist");
   const [slotInputs, setSlotInputs] = useState<string[]>(["", ""]);
   const [slotNote, setSlotNote] = useState("");
+  // 本人の希望日時を③の候補欄へ取り込む（記録は運営が「候補を記録する」を押したときだけ。サロンへ提示する候補は①で選ぶ）。
+  function importPreferredSlots() {
+    if (!preferredSlots || preferredSlots.length === 0) return;
+    setParty("stylist");
+    setSlotInputs(preferredSlots.map(isoToJstLocal));
+    setMsg(null);
+  }
   // ④ 時刻
   const [time, setTime] = useState((d.scheduled_time ?? "").slice(0, 5));
   // ⑤ 確定の連絡
@@ -77,6 +89,26 @@ export function VisitCoordinationPanel({ d, stylistName, storeName, stylistSlotO
         <li>④ 確定: {d.scheduled_on ? `${d.scheduled_on}${d.scheduled_time ? ` ${d.scheduled_time.slice(0, 5)}` : "（時刻未設定）"}` : "未確定"}</li>
         <li>⑤ 双方への連絡: {d.schedule_notified_at ? `連絡済み（${jst(d.schedule_notified_at)}）` : "未連絡"}</li>
       </ol>
+
+      <div className="mt-3 rounded-xl border border-line bg-surface2 p-3" data-testid="visit-preferences">
+        <h3 className="text-[12.5px] font-bold text-ink">本人の希望日時（送信時に入力・日本時間）</h3>
+        {preferredSlots === null ? (
+          <p role="alert" className="mt-1 text-[12px] text-[#8A2E2E]">希望日時を取得できませんでした。読み込み直してください（「希望なし」ではありません）。</p>
+        ) : preferredSlots.length === 0 ? (
+          <p className="mt-1 text-[12px] text-sub">希望日時の登録はありません（面接の希望や、希望日時の入力より前の受付など）。</p>
+        ) : (
+          <>
+            <ul className="mt-1 grid gap-0.5 text-[12px] text-charcoal">
+              {preferredSlots.map((iso, i) => <li key={iso}>第{i + 1}希望: {jst(iso)}</li>)}
+            </ul>
+            {!finished && (
+              <button type="button" disabled={busy} onClick={importPreferredSlots} className="mt-1 min-h-[44px] text-left text-[12px] font-semibold text-ink underline">
+                ③の候補欄（本人の候補）に取り込む
+              </button>
+            )}
+          </>
+        )}
+      </div>
 
       {finished ? <p className="mt-3 rounded-lg bg-surface2 px-3 py-2 text-[12px] text-sub">この受付は終了しているため、調整の操作はできません。</p> : (
         <div className="mt-4 grid gap-5">
