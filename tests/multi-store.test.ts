@@ -17,6 +17,7 @@ test("複数店舗登録: フラグは '1' だけが有効", () => {
 test("CSV: ひな形（BOM・日本語見出し・規模の表示名）", () => {
   const r = parseStoreCsv("﻿" + CSV_TEMPLATE);
   assert.equal(r.error, null); assert.equal(r.rows.length, 2);
+  assert.deepEqual(r.rows.map((row) => row.shampoo_style), ["side", "both"]);
   assert.equal(r.rows[0].store_name, "ミモザ 渋谷店"); assert.equal(r.rows[0].employee_size_code, "6_15");
   assert.equal(parseStoreCsv("店舗名,都道府県,市区町村,規模\nA,東京都,渋谷区,6〜15名").rows[0].employee_size_code, "6_15");
 });

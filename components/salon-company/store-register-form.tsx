@@ -1,5 +1,6 @@
 "use client";
 
+import { SHAMPOO_OPTIONS, shampooLabel } from "@/lib/profile/shampoo";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { addStoresAction, previewStoresAction } from "@/lib/stores/actions";
@@ -69,6 +70,12 @@ export function StoreRegisterForm({ orgId }: { orgId: string }) {
             <label className="block text-[12.5px]">都道府県<input className={input} value={one.prefecture} placeholder="東京都" required onChange={(e) => { setOne({ ...one, prefecture: e.target.value }); reset(); }} /></label>
             <label className="block text-[12.5px]">市区町村<input className={input} value={one.city} maxLength={100} required onChange={(e) => { setOne({ ...one, city: e.target.value }); reset(); }} /></label>
           </div>
+          <label className="block text-[12.5px]">シャンプー台（必須）
+            <select className={input} value={one.shampoo_style ?? ""} required onChange={(e) => { setOne({ ...one, shampoo_style: e.target.value }); reset(); }}>
+              <option value="">選択してください</option>
+              {SHAMPOO_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
           <label className="block text-[12.5px]">住所（任意）<input className={input} value={one.street_address} maxLength={200} onChange={(e) => { setOne({ ...one, street_address: e.target.value }); reset(); }} /></label>
           <label className="block text-[12.5px]">規模（任意）
             <select className={input} value={one.employee_size_code} onChange={(e) => { setOne({ ...one, employee_size_code: e.target.value }); reset(); }}>
@@ -94,13 +101,13 @@ export function StoreRegisterForm({ orgId }: { orgId: string }) {
           <p className="mt-1 text-[12.5px] text-sub">{bad.length === 0 ? "すべて登録できます。内容を確認して「登録する」を押してください。" : `${bad.length}行に問題があります。直してからもう一度確認してください（登録はされていません）。`}</p>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-[12px]">
-              <thead><tr className="border-b border-line text-sub"><th className="py-1 pr-2">行</th><th className="pr-2">店舗名</th><th className="pr-2">都道府県</th><th className="pr-2">市区町村</th><th className="pr-2">住所</th><th>確認</th></tr></thead>
+              <thead><tr className="border-b border-line text-sub"><th className="py-1 pr-2">行</th><th className="pr-2">店舗名</th><th className="pr-2">都道府県</th><th className="pr-2">市区町村</th><th className="pr-2">住所</th><th className="pr-2">シャンプー台</th><th>確認</th></tr></thead>
               <tbody>
                 {rows.map((r, i) => {
                   const p = preview[i];
                   return (
                     <tr key={i} className={`border-b border-line/60 align-top ${p && !p.ok ? "bg-red-50" : ""}`}>
-                      <td className="py-1 pr-2">{lines[i] ?? i + 1}</td><td className="pr-2">{r.store_name}</td><td className="pr-2">{r.prefecture}</td><td className="pr-2">{r.city}</td><td className="pr-2">{r.street_address}</td>
+                      <td className="py-1 pr-2">{lines[i] ?? i + 1}</td><td className="pr-2">{r.store_name}</td><td className="pr-2">{r.prefecture}</td><td className="pr-2">{r.city}</td><td className="pr-2">{r.street_address}</td><td className="pr-2">{shampooLabel(rows[i]?.shampoo_style) ?? "未入力"}</td>
                       <td className={p?.ok ? "text-green-700" : "text-red-700"}>{p?.ok ? "OK" : ROW_ERROR_LABEL[p?.error ?? ""] ?? "確認できません"}</td>
                     </tr>
                   );

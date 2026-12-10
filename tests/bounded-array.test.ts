@@ -90,7 +90,7 @@ test("[入口] 希望条件の保存: 巨大な secondaryGoals は保存処理�
 });
 
 test("[入口] プロフィール保存: 巨大な specialties / valuePriorities は保存処理へ進まず、正規の入力は従来どおり保存される", async () => {
-  const mk = (extra: Record<string, string[]> = {}) => { const f = new FormData(); const b: Record<string, string[]> = { publicName: ["さくら"], prefecture: ["東京都"], experienceYears: ["3"], specialties: ["カット"], employmentType: ["full_time"], jobChangeIntent: ["passive"], fullName: ["山田 花子"], ageBand: ["30_34"], gender: ["female"], birthDate: ["1990-04-01"], ageDisplayMode: ["decade"], valuePriorities: ["work_life_balance", "skill_growth", "income_stability"], visibility: ["PUBLIC"], desiredWorkLocation: [""], currentPosition: [""], bio: [""], avatarPath: [""], careerPhase: ["experienced"], ...extra }; for (const [k, v] of Object.entries(b)) for (const x of v) f.append(k, x); return f; };
+  const mk = (extra: Record<string, string[]> = {}) => { const f = new FormData(); const b: Record<string, string[]> = { publicName: ["さくら"], prefecture: ["東京都"], experienceYears: ["3"], shampooStyle: ["side"], specialties: ["カット"], employmentType: ["full_time"], jobChangeIntent: ["passive"], fullName: ["山田 花子"], ageBand: ["30_34"], gender: ["female"], birthDate: ["1990-04-01"], ageDisplayMode: ["decade"], valuePriorities: ["work_life_balance", "skill_growth", "income_stability"], visibility: ["PUBLIC"], desiredWorkLocation: [""], currentPosition: [""], bio: [""], avatarPath: [""], careerPhase: ["experienced"], ...extra }; for (const [k, v] of Object.entries(b)) for (const x of v) f.append(k, x); return f; };
   calls.length = 0; created = 0;
   const huge = Array.from({ length: BIG }, () => "zzz");
   for (const extra of [{ specialties: huge }, { valuePriorities: huge }] as Record<string, string[]>[]) {

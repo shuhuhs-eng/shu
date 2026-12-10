@@ -1,5 +1,6 @@
 "use client";
 
+import { SHAMPOO_OPTIONS } from "@/lib/profile/shampoo";
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { saveProfileAction } from "@/lib/profile/actions";
@@ -113,6 +114,8 @@ export function StylistOnboardingWizard({ userId, initialValues }: Props) {
       return null;
     }
     if (targetStep === 2) {
+      if (!get("experienceYears")) return "美容師経験年数を入力してください（未経験は0年）";
+      if (!get("shampooStyle")) return "対応できるシャンプー台を選択してください";
       // いまの立場は必須（未選択のまま次へ・保存へ進めない。最終的な検証はサーバーとDB）
       if (initialValues.careerPhaseSupported) {
         const cp = get("careerPhase");
@@ -292,13 +295,17 @@ export function StylistOnboardingWizard({ userId, initialValues }: Props) {
             <TextField
               id="experienceYears"
               name="experienceYears"
-              label="美容師経験年数（任意）"
+              label="美容師経験年数（必須）"
               type="number"
-              required={false}
-              placeholder="空欄のままで構いません（0年の場合は 0）"
+              required
+              placeholder="未経験の場合は 0"
               defaultValue={initialValues.experienceYears}
               errors={state.fieldErrors?.experienceYears}
             />
+            <SelectField id="shampooStyle" name="shampooStyle" label="対応できるシャンプー台（必須）"
+              placeholder="選択してください" options={[...SHAMPOO_OPTIONS]}
+              defaultValue={initialValues.shampooStyle ?? ""} errors={state.fieldErrors?.shampooStyle} />
+
             <TextField
               id="currentPosition"
               name="currentPosition"

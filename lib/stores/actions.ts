@@ -1,5 +1,6 @@
 "use server";
 
+import { isShampooStyle } from "@/lib/profile/shampoo";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/security/log";
@@ -28,7 +29,7 @@ function sanitize(rows: unknown): StoreRowInput[] | null {
   return rows.map((r) => {
     const o = (r ?? {}) as Record<string, unknown>;
     const s = (k: string) => (typeof o[k] === "string" ? (o[k] as string) : "");
-    return { store_name: s("store_name"), prefecture: s("prefecture"), city: s("city"), street_address: s("street_address"), employee_size_code: s("employee_size_code") };
+    return { store_name: s("store_name"), prefecture: s("prefecture"), city: s("city"), street_address: s("street_address"), employee_size_code: s("employee_size_code"), shampoo_style: s("shampoo_style") };
   });
 }
 
@@ -36,6 +37,8 @@ export async function previewStoresAction(orgId: string, rows: unknown): Promise
   if (!multiStoreRegistrationEnabled()) return { ok: false, error: OFF };
   const clean = sanitize(rows);
   if (!isUuid(orgId) || !clean) return { ok: false, error: "入力内容をご確認ください。" };
+  const missingShampoo = clean.findIndex((row) => !isShampooStyle(row.shampoo_style));
+  if (missingShampoo >= 0) return { ok: false, error: `${missingShampoo + 1}件目のシャンプー台を選択してください。` };
   const supabase = await createClient();
   return previewStores({ rpc: (fn, args) => supabase.rpc(fn as never, args as never) as never, log: logError }, orgId, clean);
 }
@@ -44,6 +47,8 @@ export async function addStoresAction(orgId: string, requestId: string, rows: un
   if (!multiStoreRegistrationEnabled()) return { ok: false, error: OFF };
   const clean = sanitize(rows);
   if (!isUuid(orgId) || !isUuid(requestId) || !clean) return { ok: false, error: "入力内容をご確認ください。" };
+  const missingShampoo = clean.findIndex((row) => !isShampooStyle(row.shampoo_style));
+  if (missingShampoo >= 0) return { ok: false, error: `${missingShampoo + 1}件目のシャンプー台を選択してください。` };
   const supabase = await createClient();
   const cardBlock = await salonCardBlockMessage(supabase);
   if (cardBlock) return { ok: false, error: cardBlock };

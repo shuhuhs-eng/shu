@@ -1,5 +1,6 @@
 "use server";
 
+import { isShampooStyle } from "@/lib/profile/shampoo";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { profileFormSchema, profileFormSchemaSpecialtiesOptional } from "@/lib/validation/profile";
@@ -82,6 +83,11 @@ export async function saveProfileAction(
   }
 
   const v = parsed.data;
+  const shampooStyle = formData.get("shampooStyle");
+  const fieldErrors: Record<string, string[]> = {};
+  if (v.experienceYears === null) fieldErrors.experienceYears = ["美容師経験年数を入力してください（未経験は0年）"];
+  if (!isShampooStyle(shampooStyle)) fieldErrors.shampooStyle = ["対応できるシャンプー台を選択してください"];
+  if (!isShampooStyle(shampooStyle) || Object.keys(fieldErrors).length) return { error: "入力内容をご確認ください。", fieldErrors };
   const supabase = await createClient();
 
   const {
@@ -113,47 +119,37 @@ export async function saveProfileAction(
   const submittedPlatforms = new Set(SNS_PLATFORMS.map((p) => p.code));
   const keptSnsLinks = ((existingPublic?.sns_links ?? []) as SnsLink[]).filter((l) => !submittedPlatforms.has(l.platform));
 
-  // DBが年齢仕様（0070）に対応しているかは「サーバー側でDBを読んで」判断する。フォームの項目欠落（未選択のラジオは送信されない）では判断しない。
-  //   ・対応済み: 生年月日と表示方法が必須。欠落・未選択は保存せずエラー。保存は save_stylist_profile_v2 の1回（1トランザクション）。
-  //     途中で失敗すると生年月日・表示方法・公開設定を含めすべて取り消される。
-  //   ・未対応（0070未適用）: 従来の save_stylist_profile で保存する。
-  //   ・判定できない（読み取りエラー）: 推測せず保存しない。
-  const support = await readOwnAgeDisplayMode(supabase, user.id);
-  if (support.status === "error") {
-    return { error: "保存に失敗しました。しばらくしてから再度お試しください。" };
+  // 旧DBへ切り替えると、年齢・立場・シャンプー台の必須項目を保存できない。
+  const [ageSupport, careerSupport] = await Promise.all([
+    readOwnAgeDisplayMode(supabase, user.id),
+    readOwnCareerPhase(supabase, user.id),
+  ]);
+  if (ageSupport.status !== "ok" || careerSupport.status !== "ok") {
+    return { error: "プロフィールを保存できません。しばらくしてから再度お試しください。" };
   }
+  const cp = parseCareerPhaseInput({
+    phase: formData.get("careerPhase"),
+    graduationYear: formData.get("graduationYear"),
+    graduationMonth: formData.get("graduationMonth"),
+    blankPeriodValue: formData.get("blankPeriodValue"),
+    blankPeriodUnit: formData.get("blankPeriodUnit"),
+  });
+  if (!cp.ok) {
+    const phaseErrors: Record<string, string[]> = {};
+    if (cp.errors.phase) phaseErrors.careerPhase = [cp.errors.phase];
+    if (cp.errors.graduationYm) phaseErrors.graduationYm = [cp.errors.graduationYm];
+    if (cp.errors.blankPeriod) phaseErrors.blankPeriod = [cp.errors.blankPeriod];
+    return { error: "入力内容をご確認ください。", fieldErrors: phaseErrors };
+  }
+  const careerArgs = {
+    p_career_phase: cp.value.phase,
+    p_graduation_ym: ymToDate(cp.value.graduationYm),
+    p_blank_period_value: cp.value.blankPeriod?.value ?? null,
+    p_blank_period_unit: cp.value.blankPeriod?.unit ?? null,
+  };
 
-  // 「いまの立場」は必須（3択）。DBが対応している（0071適用済み）ときは、未選択・不正な値は何も保存せずエラーにする。
-  //   ・保存は save_stylist_profile_v4 の1回（プロフィールと立場を同じトランザクションで保存。別々には保存できない）。
-  //     新卒は卒業（予定）の年・月(3月/10月)、ブランクありは任意のブランク期間だけを送る（卒業の区分・就業開始・免許は送らない・補わない）。
-  //   ・v4 が無い（0076未適用）・読み取りに失敗したときは、旧い保存経路へ切り替えない（必須の回避になるため）。エラーにする。
-  //   ・0071未適用のDBだけは、従来どおり立場なしで保存する。
-  const careerSupport = await readOwnCareerPhase(supabase, user.id);
-  if (careerSupport.status === "error") {
-    return { error: "保存に失敗しました。しばらくしてから再度お試しください。" };
-  }
-  let careerArgs: { p_career_phase: string; p_graduation_ym: string | null; p_blank_period_value: number | null; p_blank_period_unit: string | null } | null = null;
-  if (careerSupport.status === "ok") {
-    const cp = parseCareerPhaseInput({
-      phase: formData.get("careerPhase"), graduationYear: formData.get("graduationYear"), graduationMonth: formData.get("graduationMonth"),
-      blankPeriodValue: formData.get("blankPeriodValue"), blankPeriodUnit: formData.get("blankPeriodUnit"),
-    });
-    if (!cp.ok) {
-      const fe: Record<string, string[]> = {};
-      if (cp.errors.phase) fe.careerPhase = [cp.errors.phase];
-      if (cp.errors.graduationYm) fe.graduationYm = [cp.errors.graduationYm];
-      if (cp.errors.blankPeriod) fe.blankPeriod = [cp.errors.blankPeriod];
-      return { error: "入力内容をご確認ください。", fieldErrors: fe };
-    }
-    const c = cp.value;
-    careerArgs = {
-      p_career_phase: c.phase, p_graduation_ym: ymToDate(c.graduationYm),
-      p_blank_period_value: c.blankPeriod?.value ?? null, p_blank_period_unit: c.blankPeriod?.unit ?? null,
-    };
-  }
-
-  // 得意技術0件を許すのは、保存される立場が「新卒」のときだけ。立場を保存できない（0071未適用）場合も必須のまま。
-  const specialtiesMsg = specialtiesError(careerArgs?.p_career_phase, v.specialties.length);
+  // 新卒のみ、得意技術の未選択を許可する。
+  const specialtiesMsg = specialtiesError(careerArgs.p_career_phase, v.specialties.length);
   if (specialtiesMsg) {
     return { error: "入力内容をご確認ください。", fieldErrors: { specialties: [specialtiesMsg] } };
   }
@@ -179,33 +175,17 @@ export async function saveProfileAction(
     p_value_priorities: v.valuePriorities,
   };
 
-  let error: { message?: string } | null;
-  if (careerArgs) {
-    const fieldErrors: Record<string, string[]> = {};
-    if (support.status !== "ok" || v.birthDate === undefined || v.ageDisplayMode === undefined) {
-      if (v.birthDate === undefined) fieldErrors.birthDate = ["生年月日を入力してください"];
-      if (v.ageDisplayMode === undefined) fieldErrors.ageDisplayMode = ["年齢の表示方法を選択してください"];
-      return { error: "入力内容をご確認ください。", fieldErrors };
-    }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ({ error } = await (supabase as any).rpc("save_stylist_profile_v4", {
-      ...common, p_birth_date: v.birthDate, p_age_display_mode: v.ageDisplayMode, ...careerArgs,
-    }));
-  } else if (support.status === "unsupported") {
-    ({ error } = await supabase.rpc("save_stylist_profile", common));
-  } else {
-    const fieldErrors: Record<string, string[]> = {};
-    if (v.birthDate === undefined) fieldErrors.birthDate = ["生年月日を入力してください"];
-    if (v.ageDisplayMode === undefined) fieldErrors.ageDisplayMode = ["年齢の表示方法を選択してください"];
-    if (v.birthDate === undefined || v.ageDisplayMode === undefined) {
-      return { error: "入力内容をご確認ください。", fieldErrors };
-    }
-    ({ error } = await supabase.rpc("save_stylist_profile_v2", {
-      ...common,
-      p_birth_date: v.birthDate,
-      p_age_display_mode: v.ageDisplayMode,
-    }));
+  const requiredAgeFields: Record<string, string[]> = {};
+  if (v.birthDate === undefined) requiredAgeFields.birthDate = ["生年月日を入力してください"];
+  if (v.ageDisplayMode === undefined) requiredAgeFields.ageDisplayMode = ["年齢の表示方法を選択してください"];
+  if (Object.keys(requiredAgeFields).length) {
+    return { error: "入力内容をご確認ください。", fieldErrors: requiredAgeFields };
   }
+
+  const { error } = await supabase.rpc("save_stylist_profile_with_shampoo", {
+    p_shampoo_style: shampooStyle,
+    p_profile: { ...common, p_birth_date: v.birthDate ?? null, p_age_display_mode: v.ageDisplayMode ?? null, ...careerArgs },
+  });
 
   if (error) {
     // 固定パス方式のため、失敗時にStorage側を削除する補償処理は行わない

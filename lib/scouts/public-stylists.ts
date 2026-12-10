@@ -11,10 +11,25 @@ import { AVATAR_SIGNED_URL_EXPIRES_IN } from "@/lib/storage/avatar";
  */
 export async function fetchPublicStylistsForScout(supabase: SupabaseClient<Database>, storeId: string | null) {
   const first = await supabase.rpc("get_public_stylists_for_scout", { p_store_id: storeId });
-  if (first.error && first.error.code === "PGRST202") {
-    return supabase.rpc("get_public_stylists_for_scout");
+  const result = first.error?.code === "PGRST202" ? await supabase.rpc("get_public_stylists_for_scout") : first;
+  if (!result.data?.length) return result;
+  const shampooStyles = await fetchPublicStylistShampoo(supabase, result.data.map((stylist) => stylist.stylist_user_id));
+  return { ...result, data: result.data.map((stylist) => ({ ...stylist, shampoo_style: shampooStyles[stylist.stylist_user_id] ?? null })) };
+}
+
+export async function fetchPublicStylistShampoo(supabase: SupabaseClient<Database>, ids: string[]): Promise<Record<string, string>> {
+  const requests = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    requests.push(supabase.rpc("get_public_stylist_shampoo", { p_ids: ids.slice(i, i + 200) }));
   }
-  return first;
+  const results = await Promise.all(requests);
+  const styles: Record<string, string> = {};
+  for (const { data } of results) {
+    for (const row of data ?? []) {
+      if (row.shampoo_style) styles[row.stylist_id] = row.shampoo_style;
+    }
+  }
+  return styles;
 }
 
 /**

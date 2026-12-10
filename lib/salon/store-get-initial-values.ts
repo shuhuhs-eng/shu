@@ -40,6 +40,7 @@ export async function getSalonStoreProfileFormInitialValues(
     legacyCulture: storeProfile?.culture_description ?? "",
     introRevision: storeProfile?.intro_revision ?? null,
     introUnified: Boolean(storeProfile?.intro_unified_at),
+    shampooStyle: storeProfile?.shampoo_style ?? "",
     employeeSizeCode: storeProfile?.employee_size_code ?? "",
     targetSpecialties: storeProfile?.target_specialties ?? [],
     bio: storeProfile?.bio ?? "",

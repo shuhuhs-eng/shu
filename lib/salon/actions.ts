@@ -1,5 +1,7 @@
 "use server";
 
+import { ONBOARDING_STEP } from "@/lib/auth/onboarding";
+import { isShampooStyle } from "@/lib/profile/shampoo";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { salonProfileFormSchema } from "@/lib/validation/salon-profile";
@@ -81,7 +83,12 @@ export async function saveSalonProfileAction(
     .single();
   const previousAvatarPath = beforeProfile?.avatar_path ?? null;
 
-  const { error } = await supabase.rpc("save_salon_profile", {
+  const shampooStyle = formData.get("shampooStyle");
+  if ((!beforeProfile || beforeProfile.onboarding_step < ONBOARDING_STEP.COMPLETE || shampooStyle !== null) && !isShampooStyle(shampooStyle)) {
+    return { error: "シャンプー台を選択してください。" };
+  }
+
+  const profileArgs = {
     p_salon_name: v.salonName,
     p_prefecture: v.prefecture,
     p_city: v.city || null,
@@ -94,7 +101,10 @@ export async function saveSalonProfileAction(
     p_visibility: v.visibility,
     p_avatar_path: newAvatarPath,
     p_hotpepper_url: v.hotpepperUrl || null,
-  });
+  };
+  const { error } = isShampooStyle(shampooStyle)
+    ? await supabase.rpc("save_new_salon_with_shampoo", { p_profile: profileArgs, p_shampoo_style: shampooStyle })
+    : await supabase.rpc("save_salon_profile", profileArgs);
 
   if (error) {
     // 固定パス方式のため、失敗時にStorage側を削除する補償処理は行わない

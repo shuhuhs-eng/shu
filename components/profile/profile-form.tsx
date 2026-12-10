@@ -1,5 +1,6 @@
 "use client";
 
+import { SHAMPOO_OPTIONS } from "@/lib/profile/shampoo";
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { saveProfileAction } from "@/lib/profile/actions";
@@ -52,6 +53,7 @@ export type ProfileFormInitialValues = {
   prefecture: string;
   desiredWorkLocation: string;
   experienceYears: string;
+  shampooStyle?: string;
   currentPosition: string;
   specialties: string[];
   employmentType: EmploymentType | "";
@@ -161,13 +163,17 @@ export function ProfileForm({ mode, userId, initialValues }: Props) {
             <TextField
               id="experienceYears"
               name="experienceYears"
-              label="美容師経験年数（任意）"
+              label="美容師経験年数（必須）"
               type="number"
-              required={false}
-              placeholder="空欄のままで構いません（0年の場合は 0）"
+              required
+              placeholder="未経験の場合は 0"
               defaultValue={initialValues.experienceYears}
               errors={state.fieldErrors?.experienceYears}
             />
+            <SelectField id="shampooStyle" name="shampooStyle" label="対応できるシャンプー台（必須）"
+              placeholder="選択してください" options={[...SHAMPOO_OPTIONS]}
+              defaultValue={initialValues.shampooStyle ?? ""} errors={state.fieldErrors?.shampooStyle} />
+
             <TextField
               id="currentPosition"
               name="currentPosition"

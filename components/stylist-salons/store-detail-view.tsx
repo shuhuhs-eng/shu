@@ -1,3 +1,4 @@
+import { shampooLabel } from "@/lib/profile/shampoo";
 import { deriveSalonTypes, SALON_TYPE_CONTENT } from "@/lib/salon-culture/salon-culture-types";
 import {
   resolveStoreTypeState,
@@ -27,6 +28,7 @@ export type StoreDetailViewData = Pick<
   | "street_address"
   | "culture_description"
   | "employee_size_code"
+  | "shampoo_style"
   | "target_specialties"
   | "bio"
   | "hotpepper_url"
@@ -70,6 +72,7 @@ export function StoreDetailView({ store, employeeSizeLabel, matchSection, assets
           </div>
         )}
 
+        {shampooLabel(store.shampoo_style) && <p className="mt-2 text-[13px] text-charcoal">シャンプー台　{shampooLabel(store.shampoo_style)}</p>}
         {store.bio && <p className="mt-4 text-[13.5px] leading-relaxed text-charcoal">{store.bio}</p>}
         {store.culture_description && (
           <p className="mt-4 text-[13.5px] leading-relaxed text-charcoal">{store.culture_description}</p>

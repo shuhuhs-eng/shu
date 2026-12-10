@@ -5,6 +5,6 @@ import type { Database } from "@/types/database";
  * サーバー側の生の戻り値shapeをそのまま利用し、フィールドを複製していない。
  */
 export type PublicStylistForScout =
-  Database["public"]["Functions"]["get_public_stylists_for_scout"]["Returns"][number];
+  Database["public"]["Functions"]["get_public_stylists_for_scout"]["Returns"][number] & { shampoo_style?: string | null };
 
 export type ScoutMatch = PublicStylistForScout["match"];

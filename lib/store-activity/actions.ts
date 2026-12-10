@@ -46,7 +46,8 @@ export async function getPublicSalonStoreDetail(storeId: string): Promise<Public
     console.error("[getPublicSalonStoreDetail] RPC failed", { message: error?.message, code: error?.code, storeId });
     return null;
   }
-  return data;
+  const { data: shampooStyle } = await supabase.rpc("get_public_store_shampoo", { p_id: parsed.data });
+  return { ...data, shampoo_style: shampooStyle };
 }
 
 export async function getStoreReceivedInterests(storeId: string): Promise<StoreReceivedInterest[] | null> {

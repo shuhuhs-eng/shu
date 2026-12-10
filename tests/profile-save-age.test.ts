@@ -1,5 +1,4 @@
-// saveProfileAction の年齢まわり: DB対応の判定はサーバー側（DBを読む）で行い、フォームの項目欠落では判断しない。
-// 対応済みDBでは save_stylist_profile_v2 を1回だけ呼ぶ（生年月日・表示方法・プロフィールを1トランザクションで保存）。
+// プロフィール保存時の年齢入力と原子的な保存の確認。
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import Module from "node:module";
@@ -19,8 +18,7 @@ function fakeSupabase() {
           if (env.support === "error") return { data: null, error: { code: "XX000", message: "boom" } };
           return { data: null, error: null };
         }
-        // 立場（0071）が未適用のDBとして扱う（このテストは年齢の保存経路だけを確認する。立場の必須は profile-save-career-phase.test.ts）
-        if (table === "stylist_profiles" && cols.includes("career_phase")) return { data: null, error: { code: "42703", message: "column stylist_profiles.career_phase does not exist" } };
+        if (table === "stylist_profiles" && cols.includes("career_phase")) return { data: null, error: null };
         return { data: null, error: null };
       },
     }),
@@ -50,7 +48,7 @@ const { saveProfileAction } = require("../lib/profile/actions");
 function form(extra: Record<string, string | string[]> = {}): FormData {
   const f = new FormData();
   const base: Record<string, string | string[]> = {
-    publicName: "さくら", prefecture: "東京都", experienceYears: "3", specialties: ["カット"], employmentType: "full_time",
+    publicName: "さくら", prefecture: "東京都", experienceYears: "3", shampooStyle: "both", careerPhase: "experienced", specialties: ["カット"], employmentType: "full_time",
     jobChangeIntent: "passive", fullName: "山田 花子", ageBand: "30_34", gender: "female",
     valuePriorities: ["work_life_balance", "skill_growth", "income_stability"], visibility: "PUBLIC",
     desiredWorkLocation: "", currentPosition: "", bio: "", avatarPath: "", ...extra,
@@ -86,11 +84,11 @@ test("対応済みDB: 表示方法が空・不正値でも拒否される", asyn
   }
 });
 
-test("対応済みDB: 保存は save_stylist_profile_v2 の1回だけ（生年月日・表示方法・公開設定を一緒に渡す）", async () => {
+test("対応済みDB: 保存は save_stylist_profile_with_shampoo の1回だけ（生年月日・表示方法・公開設定を一緒に渡す）", async () => {
   const r = await run(form({ birthDate: "1990-04-01", ageDisplayMode: "exact", visibility: "PRIVATE" }));
   assert.ok(r.success, JSON.stringify(r));
-  assert.deepEqual(names(), ["save_stylist_profile_v2"]);
-  const a = env.calls[0].args;
+  assert.deepEqual(names(), ["save_stylist_profile_with_shampoo"]);
+  const a = env.calls[0].args.p_profile as Record<string, unknown>;
   assert.equal(a.p_birth_date, "1990-04-01");
   assert.equal(a.p_age_display_mode, "exact");
   assert.equal(a.p_visibility, "PRIVATE");
@@ -99,15 +97,14 @@ test("対応済みDB: 保存は save_stylist_profile_v2 の1回だけ（生年�
 test("対応済みDB: 保存RPCが失敗しても、別々の書き込み（生年月日・表示方法の単独保存）は行われない", async () => {
   const r = await run(form({ birthDate: "1990-04-01", ageDisplayMode: "exact" }), "ok", true);
   assert.ok(r.error);
-  assert.deepEqual(names(), ["save_stylist_profile_v2"]);
+  assert.deepEqual(names(), ["save_stylist_profile_with_shampoo"]);
   assert.deepEqual(env.removed, []);
 });
 
-test("DB未対応（0070未適用）: 従来の save_stylist_profile だけで保存できる（v2・単独保存は呼ばない）", async () => {
+test("年齢欄が未対応のDBは旧経路に切り替えない", async () => {
   const r = await run(form(), "unsupported");
-  assert.ok(r.success, JSON.stringify(r));
-  assert.deepEqual(names(), ["save_stylist_profile"]);
-  assert.ok(!("p_birth_date" in env.calls[0].args) && !("p_age_display_mode" in env.calls[0].args));
+  assert.ok(r.error);
+  assert.deepEqual(names(), []);
 });
 
 test("DB未対応の判断はフォームの項目欠落ではなくDBの読み取りで行う（対応済みDBで項目が全く無くても通らない）", async () => {
@@ -116,10 +113,10 @@ test("DB未対応の判断はフォームの項目欠落ではなくDBの読み�
   assert.deepEqual(names(), []);
 });
 
-test("DB未対応でも、古い画面から生年月日・表示方法が届いたらそれは使わず従来保存する", async () => {
+test("年齢入力があっても未対応DBでは保存しない", async () => {
   const r = await run(form({ birthDate: "1990-04-01", ageDisplayMode: "exact" }), "unsupported");
-  assert.ok(r.success);
-  assert.deepEqual(names(), ["save_stylist_profile"]);
+  assert.ok(r.error);
+  assert.deepEqual(names(), []);
 });
 
 test("対応状況を読み取れない（DBエラー）ときは推測せず、何も保存しない", async () => {

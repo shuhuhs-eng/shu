@@ -49,7 +49,7 @@ test("schema: 重要な項目は任意版でも3つ必須のまま", () => {
 test("server: 立場で検証を切り替え、保存直前に立場込みで再確認する", () => {
   const a = read("lib/profile/actions.ts");
   assert.match(a, /isSpecialtiesOptional\(formData\.get\("careerPhase"\)\)/);
-  assert.match(a, /specialtiesError\(careerArgs\?\.p_career_phase, v\.specialties\.length\)/);
+  assert.match(a, /specialtiesError\(careerArgs\.p_career_phase, v\.specialties\.length\)/);
   assert.match(a, /p_specialties: v\.specialties/);
 });
 

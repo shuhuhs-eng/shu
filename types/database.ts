@@ -211,6 +211,7 @@ export type Database = {
         // handle_new_user()では作成しない（upsertのため事前作成不要）。
         Row: {
           user_id: string; public_name: string | null; visibility: ProfileVisibility;
+          shampoo_style?: string | null;
           prefecture: string | null; desired_work_location: string | null;
           experience_years: number | null; current_position: string | null; specialties: string[];
           employment_type: EmploymentType | null; job_change_intent: JobChangeIntent;
@@ -612,6 +613,7 @@ export type Database = {
         // （0029 RLS）。書き込みはsave_salon_store_profile() RPC経由のみ(0030)。
         Row: {
           store_id: string; salon_name: string | null; visibility: ProfileVisibility;
+          shampoo_style?: string | null;
           prefecture: string | null; city: string | null; street_address: string | null;
           culture_description: string | null; employee_size_code: string | null;
           target_specialties: string[]; bio: string | null; hotpepper_url: string | null;
@@ -654,6 +656,12 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      save_stylist_profile_with_shampoo: { Args: { p_profile: Json; p_shampoo_style: string }; Returns: Json };
+      save_new_salon_with_shampoo: { Args: { p_profile: Json; p_shampoo_style: string }; Returns: Json };
+      get_public_store_shampoo: { Args: { p_id: string }; Returns: string | null };
+      get_public_stylist_shampoo: { Args: { p_ids: string[] }; Returns: { stylist_id: string; shampoo_style: string | null }[] };
+      admin_today_visit_agenda: { Args: Record<string, never>; Returns: { request_id: string; kind: string; scheduled_time: string | null; salon_name: string; stylist_name: string; link_path: string }[] };
+      service_visit_day_reminders: { Args: Record<string, never>; Returns: undefined };
       save_stylist_profile: {
         Args: {
           p_public_name: string;

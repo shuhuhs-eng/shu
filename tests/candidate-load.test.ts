@@ -35,9 +35,10 @@ const fakeClient = (script: Array<{ data: unknown; error: unknown }>, calls: Cal
 
 test("フォールバック: PGRST202 のときだけ引数なし版で取り直す（成功）", async () => {
   const calls: Call[] = [];
-  const r = await fetchPublicStylistsForScout(fakeClient([{ data: null, error: { code: "PGRST202" } }, { data: [stylist], error: null }], calls), "s1");
-  assert.equal(calls.length, 2); assert.deepEqual(calls[1].args, undefined);
-  assert.deepEqual(resolveCandidateLoad(r), { ok: true, stylists: [stylist] as never });
+  const r = await fetchPublicStylistsForScout(fakeClient([{ data: null, error: { code: "PGRST202" } }, { data: [stylist], error: null }, { data: [{ stylist_id: stylist.stylist_user_id, shampoo_style: "back" }], error: null }], calls), "s1");
+  assert.equal(calls.length, 3); assert.deepEqual(calls[1].args, undefined);
+  assert.equal(calls[2].fn, "get_public_stylist_shampoo");
+  assert.deepEqual(resolveCandidateLoad(r), { ok: true, stylists: [{ ...stylist, shampoo_style: "back" }] as never });
 });
 test("フォールバックも失敗 → 失敗。PGRST202 以外は取り直さない", async () => {
   const c1: Call[] = [];

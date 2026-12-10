@@ -1,5 +1,6 @@
 "use client";
 
+import { SHAMPOO_OPTIONS } from "@/lib/profile/shampoo";
 import Link from "next/link";
 import { startTransition, useActionState, useRef, useState, useEffect, type FormEvent } from "react";
 import { saveSalonStoreProfileAction } from "@/lib/salon/store-actions";
@@ -29,6 +30,7 @@ export type SalonStoreProfileFormInitialValues = {
   /** 「統合済み」（旧文化欄の公開表示を止める印）か */
   introUnified: boolean;
   employeeSizeCode: string;
+  shampooStyle?: string;
   targetSpecialties: string[];
   bio: string;
   hotpepperUrl: string;
@@ -165,6 +167,9 @@ export function SalonStoreProfileForm({ storeId, initialValues, employeeSizeOpti
               options={employeeSizeOptions.map((e) => ({ value: e.code, label: e.label }))}
               errors={state.fieldErrors?.employeeSizeCode}
             />
+            <SelectField id="shampooStyle" name="shampooStyle" label="シャンプー台（必須）"
+              placeholder="選択してください" options={[...SHAMPOO_OPTIONS]}
+              defaultValue={initialValues.shampooStyle ?? ""} errors={state.fieldErrors?.shampooStyle} />
             <TextField
               id="hotpepperUrl"
               name="hotpepperUrl"

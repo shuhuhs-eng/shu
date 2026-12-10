@@ -1,5 +1,6 @@
 "use client";
 
+import { SHAMPOO_OPTIONS } from "@/lib/profile/shampoo";
 import Link from "next/link";
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -79,6 +80,15 @@ export function SalonProfileForm({ mode, userId, initialValues, employeeSizeOpti
   return (
     <form action={formAction} className="space-y-8">
       <FormErrorBanner message={state.error} />
+      {mode === "create" && (
+        <label className="mb-4 block text-sm font-medium">
+          シャンプー台（必須）
+          <select name="shampooStyle" required defaultValue="" className="mt-1 block w-full rounded border border-line p-2">
+            <option value="">選択してください</option>
+            {SHAMPOO_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+      )}
       {mode === "edit" && <FormSuccessBanner message={state.success} />}
 
       <PendingFieldset>

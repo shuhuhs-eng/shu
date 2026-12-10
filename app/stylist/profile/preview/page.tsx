@@ -107,6 +107,7 @@ export default async function StylistProfilePreviewPage() {
                 prefecture: pub.prefecture,
                 currentPosition: pub.current_position,
                 experienceYears: pub.experience_years,
+                shampooStyle: pub.shampoo_style,
                 desiredWorkLocation: pub.desired_work_location,
                 jobChangeIntent: pub.job_change_intent,
                 specialties: pub.specialties,

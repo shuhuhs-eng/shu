@@ -29,6 +29,7 @@ type Props = {
   showAiSection?: boolean;
   /** 診断結果の取得に失敗した場合 true。「まだ診断結果がありません」とは区別して表示する（既定false＝従来どおり）。 */
   loadFailed?: boolean;
+  collapseDetails?: boolean;
 };
 
 /**
@@ -37,7 +38,7 @@ type Props = {
  * modeに関わらず同じ見た目で表示する（app/mypage/page.tsxから
  * stylist/salon両方のマイページで共用する）。
  */
-export function DiagnosisSummary({ latest, aiByType, showTypeHeader = true, showAiSection = true, loadFailed = false }: Props) {
+export function DiagnosisSummary({ latest, aiByType, showTypeHeader = true, showAiSection = true, loadFailed = false, collapseDetails = false }: Props) {
   if (!latest && loadFailed) {
     return (
       <div className="rounded-2xl border border-line bg-surface p-6 text-center">
@@ -72,21 +73,16 @@ export function DiagnosisSummary({ latest, aiByType, showTypeHeader = true, show
     advice ||
     typeof aiByType.growth === "string";
 
-  return (
-    <div className="space-y-6">
-      {showTypeHeader && (
-        <section className="rounded-2xl border border-line bg-surface p-6">
-          <p className="eyebrow mb-1">診断タイプ</p>
-          <h2 className="font-serif text-xl font-bold text-ink">{latest.type_name}</h2>
-          {type && <p className="mt-2 text-[13.5px] leading-relaxed text-charcoal">{type.line}</p>}
-        </section>
-      )}
+  const typeHeader = showTypeHeader && (
+    <section className="rounded-2xl border border-line bg-surface p-6">
+      <p className="eyebrow mb-1">診断タイプ</p>
+      <h2 className="font-serif text-xl font-bold text-ink">{latest.type_name}</h2>
+      {type && <p className="mt-2 text-[13.5px] leading-relaxed text-charcoal">{type.line}</p>}
+    </section>
+  );
 
-      <section className="rounded-2xl border border-line bg-surface p-6">
-        <p className="eyebrow mb-3">6つの才能のバランス</p>
-        <TraitRadar scores={scores} />
-      </section>
-
+  const details = (
+    <>
       {experienceProfile && <MarketValueCard profile={experienceProfile} salaryBand={latest.salary_band} />}
 
       {showAiSection &&
@@ -117,6 +113,24 @@ export function DiagnosisSummary({ latest, aiByType, showTypeHeader = true, show
             </section>
           )
         ))}
+    </>
+  );
+
+  return (
+    <div className="space-y-6">
+      {!collapseDetails && typeHeader}
+
+      <section className="rounded-2xl border border-line bg-surface p-6">
+        <p className="eyebrow mb-3">6つの才能のバランス</p>
+        <TraitRadar scores={scores} />
+      </section>
+
+      {collapseDetails ? (
+        <details className="rounded-2xl border border-line bg-surface p-4">
+          <summary className="cursor-pointer font-semibold text-ink">診断結果の続きを読む</summary>
+          <div className="mt-4 space-y-4">{typeHeader}{details}</div>
+        </details>
+      ) : details}
     </div>
   );
 }

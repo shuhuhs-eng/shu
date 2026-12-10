@@ -47,7 +47,7 @@ const ymOffset = (d: number) => { const n = new Date(); const i = n.getFullYear(
 function form(extra: Record<string, string | string[]> = {}, drop: string[] = []): FormData {
   const f = new FormData();
   const base: Record<string, string | string[]> = {
-    publicName: "さくら", prefecture: "東京都", experienceYears: "3", specialties: ["カット"], employmentType: "full_time",
+    publicName: "さくら", prefecture: "東京都", experienceYears: "3", shampooStyle: "both", careerPhase: "experienced", specialties: ["カット"], employmentType: "full_time",
     jobChangeIntent: "passive", fullName: "山田 花子", ageBand: "30_34", gender: "female", birthDate: "1990-04-01", ageDisplayMode: "decade",
     valuePriorities: ["work_life_balance", "skill_growth", "income_stability"], visibility: "PUBLIC",
     desiredWorkLocation: "", currentPosition: "", bio: "", avatarPath: "", ...extra,
@@ -60,6 +60,8 @@ const run = async (f: FormData, phase: Phase = "ok-null", rpcError: { message: s
   env.phase = phase; env.rpcError = rpcError; env.calls = [];
   return saveProfileAction({}, f) as Promise<{ error?: string; success?: string; fieldErrors?: Record<string, string[]> }>;
 };
+
+const savedProfile = () => env.calls[0].args.p_profile as Record<string, unknown>;
 
 test("必須: 立場が未選択なら、何も保存せずエラー（どのRPCも呼ばない）。旧データ（未設定・美容学生）でも同じ", async () => {
   for (const ph of ["ok-null", "ok-student", "ok-experienced"] as const) {
@@ -79,12 +81,12 @@ test("必須: 旧値 student や不明な値は受け付けない（3択のみ�
   }
 });
 
-test("保存: 3択それぞれが v4 の1回で保存される（プロフィールと立場を別々に呼ばない・v3・旧関数は呼ばない）。旧3項目は送らない", async () => {
+test("保存: 3択それぞれが 0141の保存RPC の1回で保存される（プロフィールと立場を別々に呼ばない・v3・旧関数は呼ばない）。旧3項目は送らない", async () => {
   for (const ph of ["experienced", "blank"] as const) {
     const r = await run(form({ careerPhase: ph }));
     assert.equal(r.success, "プロフィールを保存しました。");
-    assert.deepEqual(env.calls.map((c) => c.name), ["save_stylist_profile_v4"]);
-    const a = env.calls[0].args;
+    assert.deepEqual(env.calls.map((c) => c.name), ["save_stylist_profile_with_shampoo"]);
+    const a = savedProfile();
     assert.equal(a.p_career_phase, ph);
     assert.deepEqual([a.p_graduation_ym, a.p_blank_period_value, a.p_blank_period_unit], [null, null, null], "ブランク期間は未入力のままNULL（0ヶ月にしない）");
     assert.equal(a.p_birth_date, "1990-04-01");
@@ -92,8 +94,8 @@ test("保存: 3択それぞれが v4 の1回で保存される（プロフィー
   }
   const r = await run(form({ careerPhase: "new_graduate", graduationYear: String(GRAD.y), graduationMonth: String(GRAD.m) }), "ok-student");
   assert.equal(r.success, "プロフィールを保存しました。");
-  assert.deepEqual(env.calls.map((c) => c.name), ["save_stylist_profile_v4"]);
-  const a = env.calls[0].args;
+  assert.deepEqual(env.calls.map((c) => c.name), ["save_stylist_profile_with_shampoo"]);
+  const a = savedProfile();
   assert.deepEqual([a.p_career_phase, a.p_graduation_ym, a.p_blank_period_value, a.p_blank_period_unit], ["new_graduate", `${GRAD.y}-${String(GRAD.m).padStart(2, "0")}-01`, null, null]);
   assert.ok(!("p_graduation_kind" in a) && !("p_license_status" in a) && !("p_desired_start_ym" in a));
 });
@@ -101,11 +103,11 @@ test("保存: 3択それぞれが v4 の1回で保存される（プロフィー
 test("保存: ブランク期間（6ヶ月・2年）が数値と単位のセットで渡る。空欄は未入力", async () => {
   for (const [v, u] of [["6", "months"], ["2", "years"]] as const) {
     await run(form({ careerPhase: "blank", blankPeriodValue: v, blankPeriodUnit: u }));
-    const a = env.calls[0].args;
+    const a = savedProfile();
     assert.deepEqual([a.p_blank_period_value, a.p_blank_period_unit], [Number(v), u]);
   }
   await run(form({ careerPhase: "blank", blankPeriodValue: "", blankPeriodUnit: "months" }));
-  assert.deepEqual([env.calls[0].args.p_blank_period_value, env.calls[0].args.p_blank_period_unit], [null, null]);
+  assert.deepEqual([savedProfile().p_blank_period_value, savedProfile().p_blank_period_unit], [null, null]);
 });
 
 test("検証: 新卒は卒業の年と月（3月/10月）が必須。ほかの月・範囲外・ブランク期間つきは保存しない。現役・ブランクに卒業年月は付けられない", async () => {
@@ -122,29 +124,28 @@ test("検証: 新卒は卒業の年と月（3月/10月）が必須。ほかの�
   await bad({ careerPhase: "experienced", blankPeriodValue: "6", blankPeriodUnit: "months" }, "careerPhase");
   for (const v of ["0", "-1", "1.5", "abc", "6ヶ月", "１２", "721", "01"]) await bad({ careerPhase: "blank", blankPeriodValue: v, blankPeriodUnit: "months" }, "blankPeriod");
   await bad({ careerPhase: "blank", blankPeriodValue: "61", blankPeriodUnit: "years" }, "blankPeriod");
-  for (const [v, u] of [["11", "years"], ["121", "months"], ["25", "years"]]) { const r = await run(form({ careerPhase: "blank", blankPeriodValue: v, blankPeriodUnit: u })); assert.equal(r.success, "プロフィールを保存しました。", `${v}${u} は10年超でも保存できる`); assert.deepEqual([env.calls[0].args.p_blank_period_value, env.calls[0].args.p_blank_period_unit], [Number(v), u]); }
+  for (const [v, u] of [["11", "years"], ["121", "months"], ["25", "years"]]) { const r = await run(form({ careerPhase: "blank", blankPeriodValue: v, blankPeriodUnit: u })); assert.equal(r.success, "プロフィールを保存しました。", `${v}${u} は10年超でも保存できる`); assert.deepEqual([savedProfile().p_blank_period_value, savedProfile().p_blank_period_unit], [Number(v), u]); }
   await bad({ careerPhase: "blank", blankPeriodValue: "6", blankPeriodUnit: "weeks" }, "blankPeriod");
   await bad({ careerPhase: "blank", blankPeriodValue: "6", blankPeriodUnit: "" }, "blankPeriod");
 });
 
-test("DB対応: 立場の読み取りに失敗したら保存しない。v4が失敗しても旧い経路へ切り替えない（必須の回避を作らない）", async () => {
+test("DB対応: 立場の読み取りに失敗したら保存しない。0141の保存RPCが失敗しても旧い経路へ切り替えない（必須の回避を作らない）", async () => {
   const r = await run(form({ careerPhase: "experienced" }), "error");
   assert.ok(r.error && env.calls.length === 0);
-  const r2 = await run(form({ careerPhase: "experienced" }), "ok-null", { message: "function save_stylist_profile_v4 does not exist" });
+  const r2 = await run(form({ careerPhase: "experienced" }), "ok-null", { message: "function save_stylist_profile_with_shampoo does not exist" });
   assert.ok(r2.error && !r2.success);
-  assert.deepEqual(env.calls.map((c) => c.name), ["save_stylist_profile_v4"], "v3・v2・旧関数へフォールバックしない");
+  assert.deepEqual(env.calls.map((c) => c.name), ["save_stylist_profile_with_shampoo"], "v3・v2・旧関数へフォールバックしない");
 });
 
-test("生年月日なしなら v4 は呼ばず、立場だけ保存することもない", async () => {
+test("生年月日なしなら 0141の保存RPC は呼ばず、立場だけ保存することもない", async () => {
   const r = await run(form({ careerPhase: "blank" }, ["birthDate", "ageDisplayMode"]));
   assert.ok(r.fieldErrors?.birthDate && env.calls.length === 0);
 });
 
-test("0071未適用のDBだけは、立場なしで従来どおり保存する（立場を要求しない）", async () => {
+test("立場欄が未対応のDBでは旧経路に切り替えない", async () => {
   const r = await run(form({}, ["careerPhase"]), "unsupported");
-  assert.equal(r.success, "プロフィールを保存しました。");
-  assert.deepEqual(env.calls.map((c) => c.name), ["save_stylist_profile_v2"]);
-  assert.ok(!("p_career_phase" in env.calls[0].args));
+  assert.ok(r.error);
+  assert.deepEqual(env.calls, []);
 });
 
 import { readFileSync } from "node:fs";
@@ -158,7 +159,7 @@ test("画面: 新規登録ウィザードは立場が未選択のままでは次
 });
 
 import { parseCareerPhaseInput, readOwnCareerPhase, ymToDate, graduationYearOptions, isAllowedGraduationYm } from "../lib/student-diagnosis/career-phase";
-test("保存後の再表示: 保存した値（v4へ渡す値）を読み戻すと、入力した立場・卒業年月・ブランク期間と一致する", async () => {
+test("保存後の再表示: 保存した値（0141の保存RPCへ渡す値）を読み戻すと、入力した立場・卒業年月・ブランク期間と一致する", async () => {
   const gy = String(GRAD.y), gm = String(GRAD.m);
   const cases = [
     { phase: "experienced" }, { phase: "blank" },

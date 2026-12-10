@@ -1,3 +1,4 @@
+import { shampooLabel } from "@/lib/profile/shampoo";
 import { EMPLOYMENT_TYPE_LABELS, JOB_CHANGE_INTENT_LABELS, VALUE_PRIORITY_OPTIONS } from "@/lib/validation/profile-options";
 import { formatExperienceValue } from "@/lib/profile/experience-years";
 import type { EmploymentType, JobChangeIntent } from "@/types/database";
@@ -7,6 +8,7 @@ export type StylistPublicViewData = {
   prefecture: string | null;
   currentPosition: string | null;
   experienceYears: number | null;
+  shampooStyle?: string | null;
   desiredWorkLocation: string | null;
   jobChangeIntent: JobChangeIntent | null;
   specialties: string[];
@@ -95,6 +97,7 @@ export function StylistPublicView({ data }: { data: StylistPublicViewData }) {
           <p className="mb-0.5 text-[11px] font-bold tracking-wide text-sub">経験</p>
           <dl>
             <Row label="経験年数">{formatExperienceValue(data.experienceYears)}</Row>
+            {shampooLabel(data.shampooStyle) && <Row label="シャンプー台">{shampooLabel(data.shampooStyle)}</Row>}
             <Row label="現在の役職">{data.currentPosition || "未設定"}</Row>
             {ext && <Row label="雇用形態">{data.employmentType ? EMPLOYMENT_TYPE_LABELS[data.employmentType] : "未設定"}</Row>}
           </dl>

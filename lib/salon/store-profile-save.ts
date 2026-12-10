@@ -22,9 +22,9 @@ export const STORE_PROFILE_SAVE_UNCONFIRMED = "保存の結果を確認できま
 export async function saveStoreProfile(
   deps: StoreProfileSaveDeps,
   storeId: string,
-  v: SalonStoreProfileFormValues,
+  v: SalonStoreProfileFormValues & { shampooStyle?: string },
 ): Promise<{ success: true } | { success: false; error: string }> {
-  const { data, error } = await deps.rpc("save_salon_store_profile_v2", {
+  const profile = {
     p_store_id: storeId,
     p_salon_name: v.salonName,
     p_prefecture: v.prefecture,
@@ -37,7 +37,10 @@ export async function saveStoreProfile(
     p_hotpepper_url: v.hotpepperUrl || null,
     p_expected_revision: v.expectedRevision ?? null,
     p_intro_display: v.introDisplay ?? "keep",
-  });
+  };
+  const { data, error } = v.shampooStyle
+    ? await deps.rpc("save_store_profile_with_shampoo", { p_profile: profile, p_shampoo_style: v.shampooStyle })
+    : await deps.rpc("save_salon_store_profile_v2", profile);
   if (error) {
     deps.log("saveSalonStoreProfileAction", error);
     if (/profile_text_stale/.test(error.message)) return { success: false, error: STORE_PROFILE_TEXT_STALE };

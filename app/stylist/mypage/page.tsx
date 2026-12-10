@@ -250,158 +250,14 @@ export default async function StylistMyPage({ searchParams }: { searchParams?: P
 
       {!showNewStylistDesign && <h1 className="mt-5 font-serif text-2xl font-bold text-ink">マイページ</h1>}
 
-      {/* 実施結果のご確認（0137）。確認の依頼がある間だけ表示。取得できないときは何も出さない（0137未適用など）。 */}
-      {partyReports && partyReports.length > 0 && <MyPartyReports reports={partyReports} />}
-
-      {/* 生年月日の登録と年齢の表示方法の選択が済むまで、サロン向けの一覧には表示されない。ログインや他の機能は妨げず、入力を案内する。
-          読み込めない場合（未対応のDB・通信エラー）は案内を出さない（誤って「未登録」と伝えない）。 */}
-      {ageRegistration.needed && (
-        <p role="status" className="mt-4 rounded-xl border border-[#C98A1B]/40 bg-[#C98A1B]/[0.08] px-4 py-3 text-[13px] leading-relaxed text-[#7A5410]">
-          <span className="font-bold">【サロンにはまだ表示されていません】</span>
-          {ageRegistration.missing}。
-          <Link href="/stylist/profile" className="font-semibold underline">プロフィール</Link>で登録すると、サロン向けの一覧に表示されます。
-        </p>
-      )}
-
-      {/* 「いまの立場」カード（表示だけ。変更はプロフィール編集）。経験者向けの診断結果の表示の有無に左右されない位置。0071未適用なら出さない。 */}
-      {careerPhase.status !== "unsupported" && <CareerPhaseSummary load={careerPhase} />}
-      {studentLink === "past" && <StudentPastResultLink />}
-
-      {sections.showUnknownNotice && (
-        <p role="status" className="mt-6 rounded-xl border border-line bg-surface2 px-4 py-3 text-[13px] leading-relaxed text-charcoal">
-          現在の診断結果を読み込めませんでした。しばらくしてから、もう一度開いてください。
-        </p>
-      )}
-
-      {sections.showInconsistentNotice && (
-        <p role="status" data-testid="inconsistent-notice" className="mt-6 rounded-xl border border-[#C98A1B]/40 bg-[#C98A1B]/[0.08] px-4 py-3 text-[13px] leading-relaxed text-[#7A5410]">
-          <span className="font-bold">【現在の診断を確認できません】</span>
-          診断の履歴はありますが、現在の診断の記録が見つかりませんでした。古い結果を現在の結果として表示しないよう、結果の表示を止めています。しばらくしてから開き直しても変わらないときは、お問い合わせください。
-        </p>
-      )}
-
-      {sections.showStudent && (
-        <div className="mt-6 space-y-4">
-          {studentResult ? (
-            <StudentCurrentCard result={studentResult} hasPastExperienced={experiencedFetch.historyExists} />
-          ) : (
-            <p role="status" className="rounded-xl border border-line bg-surface2 px-4 py-3 text-[13px] leading-relaxed text-charcoal">新卒向けの診断結果を読み込めませんでした。しばらくしてから、もう一度開いてください。</p>
-          )}
-        </div>
-      )}
-
-      {sections.showExperienced && phaseMismatch && (
-        <PhaseMismatchNotice kind={phaseMismatch} profileLabel={profilePhase ? CAREER_PHASE_LABEL[profilePhase] : null} />
-      )}
-
-      {sections.showExperienced && isNewgradResult && coreTypeCode && latest ? (
-        <>
-          <NewgradResult coreTypeCode={coreTypeCode} />
-          <div className="mt-4 space-y-4">
-            <AiNarrativeBlocks aiByType={aiByType} isGenerating={latest.ai_status === "PENDING" || latest.ai_status === "GENERATING"} />
-          </div>
-        </>
-      ) : sections.showExperienced && (showNewStylistDesign && coreTypeCode && traitScores && latest ? (
-        <>
-          <CoreTypeHeader coreTypeCode={coreTypeCode} />
-
-          <div className="mt-2 space-y-4">
-            <section className="rounded-2xl border border-line bg-surface p-6">
-              <p className="eyebrow mb-3">6つの才能のバランス</p>
-              <TraitRadar scores={traitScores} accent={CORE_TYPE_CONTENT[coreTypeCode].primaryColor} />
-            </section>
-
-            {experienceProfile && <MarketValueCard profile={experienceProfile} salaryBand={latest.salary_band} />}
-
-            <AiNarrativeBlocks
-              aiByType={aiByType}
-              isGenerating={latest.ai_status === "PENDING" || latest.ai_status === "GENERATING"}
-            />
-
-            <CoreTypeDetails coreTypeCode={coreTypeCode} />
-          </div>
-
-        </>
-      ) : (
-        <>
-          <div className="mt-6">
-            <DiagnosisSummary latest={latest} aiByType={aiByType} />
-          </div>
-
-          {!latest && guestNotCarried && (
-            <p className="mt-6 rounded-xl border border-line bg-surface2 px-4 py-3 text-[13px] leading-relaxed text-charcoal">
-              {guestNoticeReason === "unverified"
-                ? "ログイン前に受けた診断の結果は、登録の状況を確認できなかったため、保存できませんでした。"
-                : "ログイン前に受けた診断の結果は、登録の確認までに時間がたったため、保存できませんでした。"}
-              お手数ですが、もう一度診断を受けてください。
-            </p>
-          )}
-          {latest && !retakeNotice(retakeLimit).canStart ? (
-            <>
-              <span aria-disabled="true" className="mt-6 flex w-full items-center justify-center rounded-full border border-line bg-surface px-6 py-4 text-[15px] font-semibold text-sub/70">
-                診断を受け直す（いまは変更できません）
-              </span>
-              <p className="mt-2 text-center text-[12.5px] leading-relaxed text-sub">{retakeNotice(retakeLimit).lockedText}</p>
-            </>
-          ) : (
-            <Link
-              href="/stylist/diagnosis"
-              className="mt-6 flex w-full items-center justify-center rounded-full border border-line bg-surface px-6 py-4 text-[15px] font-semibold text-ink"
-            >
-              {latest ? "診断を受け直す" : "診断を受ける"}
-            </Link>
-          )}
-        </>
-      ))}
-
-      {/* ★「働きたいサロン環境」Preference診断（8軸、既存30問診断とは別物）。
-          既存の8タイプ・6才能・市場価値・AI解説ブロックとは視覚的に明確に
-          区別する（枠線色・見出しを変え、別セクションであることが一目で
-          分かるようにしている）。相性％・マッチング結果は今回表示しない
-          （まだ実装していないため）。 */}
-      <section className="mt-6 rounded-2xl border border-dashed border-line bg-surface2 p-6">
-        <p className="eyebrow mb-2">働きたいサロン環境</p>
-        {hasCompletedPreference ? (
-          <>
-            <p className="text-[13px] text-charcoal">回答済みです。</p>
-            <Link
-              href="/stylist/preference?edit=1"
-              className="mt-4 flex w-full items-center justify-center rounded-full border border-line bg-surface px-6 py-3.5 text-[14px] font-semibold text-ink"
-            >
-              希望するサロン環境を見直す
-            </Link>
-          </>
-        ) : (
-          <>
-            <p className="text-[13px] leading-relaxed text-charcoal">
-              あなたが働きやすいと感じるサロンの雰囲気を教えてください。
-            </p>
-            <Link
-              href="/stylist/preference"
-              className="mt-4 flex w-full items-center justify-center rounded-full border border-line bg-surface px-6 py-3.5 text-[14px] font-semibold text-ink"
-            >
-              希望するサロン環境を入力する
-            </Link>
-          </>
-        )}
-      </section>
-
-      <div className="mt-4">
-        <OrderMadeMatchCard
-          profile={hasMatchProfileData && matchProfile ? { primary_goal: matchProfile.primary_goal, secondary_goals: matchProfile.secondary_goals ?? [], career_stage: matchProfile.career_stage } : null}
-          coreTypeName={coreTypeCode ? CORE_TYPE_CONTENT[coreTypeCode].name : null}
-          loadFailed={!!matchProfileError}
-        />
-      </div>
+      <Link href="/messages" className="mt-4 flex w-full items-center justify-center rounded-full border border-line bg-surface px-6 py-3.5 text-[14px] font-semibold text-ink">
+        運営からの連絡
+      </Link>
 
       {/* ★届いたスカウト／オファー。店舗単位の専用画面への導線と件数。 */}
       <div className="mt-4">
         <MessageEntry href="/stylist/conversations" unread={conversationUnread} description="サロンとのメッセージ（無料）" />
       </div>
-
-      <Link href="/messages" className="mt-4 flex w-full items-center justify-center rounded-full border border-line bg-surface px-6 py-3.5 text-[14px] font-semibold text-ink">
-        運営からの連絡
-      </Link>
 
       <section className="mt-4 space-y-3">
         <Link
@@ -486,6 +342,153 @@ export default async function StylistMyPage({ searchParams }: { searchParams?: P
       <Link href="/stylist/profile" className="mt-4 block text-center text-[13px] text-sub underline">
         プロフィール編集
       </Link>
+
+      {/* 実施結果のご確認（0137）。確認の依頼がある間だけ表示。取得できないときは何も出さない（0137未適用など）。 */}
+      {partyReports && partyReports.length > 0 && <MyPartyReports reports={partyReports} />}
+
+      {/* 生年月日の登録と年齢の表示方法の選択が済むまで、サロン向けの一覧には表示されない。ログインや他の機能は妨げず、入力を案内する。
+          読み込めない場合（未対応のDB・通信エラー）は案内を出さない（誤って「未登録」と伝えない）。 */}
+      {ageRegistration.needed && (
+        <p role="status" className="mt-4 rounded-xl border border-[#C98A1B]/40 bg-[#C98A1B]/[0.08] px-4 py-3 text-[13px] leading-relaxed text-[#7A5410]">
+          <span className="font-bold">【サロンにはまだ表示されていません】</span>
+          {ageRegistration.missing}。
+          <Link href="/stylist/profile" className="font-semibold underline">プロフィール</Link>で登録すると、サロン向けの一覧に表示されます。
+        </p>
+      )}
+
+      {/* 「いまの立場」カード（表示だけ。変更はプロフィール編集）。経験者向けの診断結果の表示の有無に左右されない位置。0071未適用なら出さない。 */}
+      {careerPhase.status !== "unsupported" && <CareerPhaseSummary load={careerPhase} />}
+      {studentLink === "past" && <StudentPastResultLink />}
+
+      {sections.showUnknownNotice && (
+        <p role="status" className="mt-6 rounded-xl border border-line bg-surface2 px-4 py-3 text-[13px] leading-relaxed text-charcoal">
+          現在の診断結果を読み込めませんでした。しばらくしてから、もう一度開いてください。
+        </p>
+      )}
+
+      {sections.showInconsistentNotice && (
+        <p role="status" data-testid="inconsistent-notice" className="mt-6 rounded-xl border border-[#C98A1B]/40 bg-[#C98A1B]/[0.08] px-4 py-3 text-[13px] leading-relaxed text-[#7A5410]">
+          <span className="font-bold">【現在の診断を確認できません】</span>
+          診断の履歴はありますが、現在の診断の記録が見つかりませんでした。古い結果を現在の結果として表示しないよう、結果の表示を止めています。しばらくしてから開き直しても変わらないときは、お問い合わせください。
+        </p>
+      )}
+
+      {sections.showStudent && (
+        <div className="mt-6 space-y-4">
+          {studentResult ? (
+            <StudentCurrentCard result={studentResult} hasPastExperienced={experiencedFetch.historyExists} />
+          ) : (
+            <p role="status" className="rounded-xl border border-line bg-surface2 px-4 py-3 text-[13px] leading-relaxed text-charcoal">新卒向けの診断結果を読み込めませんでした。しばらくしてから、もう一度開いてください。</p>
+          )}
+        </div>
+      )}
+
+      {sections.showExperienced && phaseMismatch && (
+        <PhaseMismatchNotice kind={phaseMismatch} profileLabel={profilePhase ? CAREER_PHASE_LABEL[profilePhase] : null} />
+      )}
+
+      {sections.showExperienced && isNewgradResult && coreTypeCode && latest ? (
+        <details className="mt-4 rounded-2xl border border-line bg-surface p-4">
+          <summary className="cursor-pointer font-semibold text-ink">新卒向けの診断結果を読む</summary>
+          <NewgradResult coreTypeCode={coreTypeCode} />
+          <AiNarrativeBlocks aiByType={aiByType} isGenerating={latest.ai_status === "PENDING" || latest.ai_status === "GENERATING"} />
+        </details>
+      ) : sections.showExperienced && (showNewStylistDesign && coreTypeCode && traitScores && latest ? (
+        <>
+          <div className="mt-2 space-y-4">
+            <section className="rounded-2xl border border-line bg-surface p-6">
+              <p className="eyebrow mb-3">6つの才能のバランス</p>
+              <TraitRadar scores={traitScores} accent={CORE_TYPE_CONTENT[coreTypeCode].primaryColor} />
+            </section>
+
+            <details className="rounded-2xl border border-line bg-surface p-4">
+              <summary className="cursor-pointer font-semibold text-ink">診断結果の続きを読む</summary>
+              <div className="mt-4 space-y-4">
+                <CoreTypeHeader coreTypeCode={coreTypeCode} />
+                {experienceProfile && <MarketValueCard profile={experienceProfile} salaryBand={latest.salary_band} />}
+
+                <AiNarrativeBlocks
+                  aiByType={aiByType}
+                  isGenerating={latest.ai_status === "PENDING" || latest.ai_status === "GENERATING"}
+                />
+
+                <CoreTypeDetails coreTypeCode={coreTypeCode} />
+              </div>
+            </details>
+          </div>
+
+        </>
+      ) : (
+        <>
+          <div className="mt-6">
+            <DiagnosisSummary latest={latest} aiByType={aiByType} collapseDetails />
+          </div>
+
+          {!latest && guestNotCarried && (
+            <p className="mt-6 rounded-xl border border-line bg-surface2 px-4 py-3 text-[13px] leading-relaxed text-charcoal">
+              {guestNoticeReason === "unverified"
+                ? "ログイン前に受けた診断の結果は、登録の状況を確認できなかったため、保存できませんでした。"
+                : "ログイン前に受けた診断の結果は、登録の確認までに時間がたったため、保存できませんでした。"}
+              お手数ですが、もう一度診断を受けてください。
+            </p>
+          )}
+          {latest && !retakeNotice(retakeLimit).canStart ? (
+            <>
+              <span aria-disabled="true" className="mt-6 flex w-full items-center justify-center rounded-full border border-line bg-surface px-6 py-4 text-[15px] font-semibold text-sub/70">
+                診断を受け直す（いまは変更できません）
+              </span>
+              <p className="mt-2 text-center text-[12.5px] leading-relaxed text-sub">{retakeNotice(retakeLimit).lockedText}</p>
+            </>
+          ) : (
+            <Link
+              href="/stylist/diagnosis"
+              className="mt-6 flex w-full items-center justify-center rounded-full border border-line bg-surface px-6 py-4 text-[15px] font-semibold text-ink"
+            >
+              {latest ? "診断を受け直す" : "診断を受ける"}
+            </Link>
+          )}
+        </>
+      ))}
+
+      {/* ★「働きたいサロン環境」Preference診断（8軸、既存30問診断とは別物）。
+          既存の8タイプ・6才能・市場価値・AI解説ブロックとは視覚的に明確に
+          区別する（枠線色・見出しを変え、別セクションであることが一目で
+          分かるようにしている）。相性％・マッチング結果は今回表示しない
+          （まだ実装していないため）。 */}
+      <section className="mt-6 rounded-2xl border border-dashed border-line bg-surface2 p-6">
+        <p className="eyebrow mb-2">働きたいサロン環境</p>
+        {hasCompletedPreference ? (
+          <>
+            <p className="text-[13px] text-charcoal">回答済みです。</p>
+            <Link
+              href="/stylist/preference?edit=1"
+              className="mt-4 flex w-full items-center justify-center rounded-full border border-line bg-surface px-6 py-3.5 text-[14px] font-semibold text-ink"
+            >
+              希望するサロン環境を見直す
+            </Link>
+          </>
+        ) : (
+          <>
+            <p className="text-[13px] leading-relaxed text-charcoal">
+              あなたが働きやすいと感じるサロンの雰囲気を教えてください。
+            </p>
+            <Link
+              href="/stylist/preference"
+              className="mt-4 flex w-full items-center justify-center rounded-full border border-line bg-surface px-6 py-3.5 text-[14px] font-semibold text-ink"
+            >
+              希望するサロン環境を入力する
+            </Link>
+          </>
+        )}
+      </section>
+
+      <div className="mt-4">
+        <OrderMadeMatchCard
+          profile={hasMatchProfileData && matchProfile ? { primary_goal: matchProfile.primary_goal, secondary_goals: matchProfile.secondary_goals ?? [], career_stage: matchProfile.career_stage } : null}
+          coreTypeName={coreTypeCode ? CORE_TYPE_CONTENT[coreTypeCode].name : null}
+          loadFailed={!!matchProfileError}
+        />
+      </div>
 
       {/* 再診断は、働きたいサロン・職場の設定より下、ページ最下部の控えめなリンクにする。 */}
       {sections.showExperienced && showNewStylistDesign && <RetakeLink limit={retakeLimit} hideBaseText={isNewgradResult} />}

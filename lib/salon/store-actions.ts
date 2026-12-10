@@ -1,5 +1,6 @@
 "use server";
 
+import { isShampooStyle } from "@/lib/profile/shampoo";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getStoreDiagnosisReady } from "@/lib/salon/store-diagnosis";
@@ -52,6 +53,8 @@ export async function saveSalonStoreProfileAction(
     introDisplay: formData.get("introDisplay") || "keep",
   };
 
+  const shampooStyle = formData.get("shampooStyle");
+  if (!isShampooStyle(shampooStyle)) return { error: "入力内容をご確認ください。", fieldErrors: { shampooStyle: ["シャンプー台を選択してください"] } };
   const parsed = salonStoreProfileFormSchema.safeParse(raw);
   if (!parsed.success) {
     return {
@@ -80,7 +83,7 @@ export async function saveSalonStoreProfileAction(
   const result = await saveStoreProfile(
     { rpc: (fn, args) => supabase.rpc(fn as never, args as never) as never, log: (where, error) => logError(where, error) },
     storeId,
-    { ...parsed.data, targetSpecialties: stored.value as typeof parsed.data.targetSpecialties },
+    { ...parsed.data, shampooStyle, targetSpecialties: stored.value as typeof parsed.data.targetSpecialties },
   );
   // 保存に失敗した（または結果を確認できない）ときは、成功を表示しない。
   if (!result.success) return { error: result.error };

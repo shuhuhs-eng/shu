@@ -44,7 +44,7 @@ type Call = { name: string; args: Record<string, unknown> };
 const env: { required: boolean; registered: boolean; stateFails: boolean; staleState: boolean; noCompany: boolean; calls: Call[] } = { required: true, registered: false, stateFails: false, staleState: false, noCompany: false, calls: [] };
 const fake = {
   auth: { getUser: async () => ({ data: { user: { id: "u1" } }, error: null }) },
-  from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: null, error: null }), maybeSingle: async () => ({ data: null, error: null }) }) }) }),
+  from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { onboarding_step: env.noCompany ? 1 : 4 }, error: null }), maybeSingle: async () => ({ data: null, error: null }) }) }) }),
   storage: { from: () => ({ remove: async () => ({ error: null }) }) },
   rpc: async (name: string, args: Record<string, unknown>) => {
     if (name === "get_my_salon_card_state") {
@@ -114,10 +114,10 @@ test("画面側: middleware が判定を呼び、案内画面は DBの設定で�
 });
 
 // 初回のサロン登録: 会社が未作成（所属なし）なら、カード必須ONでも初回保存は通り、保存RPC（save_salon_profile）が1回呼ばれる。会社ができた後の再保存は、未登録なら止まる。
-const salonForm = () => { const f = new FormData(); f.set("salonName", "初回サロン"); f.set("prefecture", "東京都"); f.set("visibility", "PRIVATE"); for (const k of ["city", "streetAddress", "cultureDescription", "employeeSizeCode", "instagramHandle", "bio", "avatarPath", "hotpepperUrl"]) f.set(k, ""); f.append("targetSpecialties", "カット"); return f; };
+const salonForm = (initial = false) => { const f = new FormData(); if (initial) f.set("shampooStyle", "both"); f.set("salonName", "初回サロン"); f.set("prefecture", "東京都"); f.set("visibility", "PRIVATE"); for (const k of ["city", "streetAddress", "cultureDescription", "employeeSizeCode", "instagramHandle", "bio", "avatarPath", "hotpepperUrl"]) f.set(k, ""); f.append("targetSpecialties", "カット"); return f; };
 test("初回のサロン登録（会社未作成）: カード必須ONでも初回保存RPCが呼ばれて完了する", async () => {
-  reset({ noCompany: true }); const r = await saveSalonProfileAction({}, salonForm());
-  assert.ok(r.success, JSON.stringify(r)); assert.deepEqual(env.calls.map((c) => c.name), ["save_salon_profile"]);
+  reset({ noCompany: true }); const r = await saveSalonProfileAction({}, salonForm(true));
+  assert.ok(r.success, JSON.stringify(r)); assert.deepEqual(env.calls.map((c) => c.name), ["save_new_salon_with_shampoo"]);
 });
 test("会社の作成後の再保存: カード未登録なら案内文で止まり、保存RPCは呼ばれない／登録済みなら保存できる", async () => {
   reset({ registered: false }); const r = await saveSalonProfileAction({}, salonForm());

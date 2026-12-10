@@ -12,12 +12,14 @@ export type CandidateItem = PublicStylistForScout & { match: unknown; area_badge
 type Props = {
   storeId: string; mode: "near" | "all" | "manual"; regionCodes: string[]; conditionKey: string;
   initialItems: CandidateItem[]; initialCursor: string | null;
+  shampooStyles: Record<string, string>;
   avatarUrls: Record<string, string>; latestScouts: Record<string, LatestScoutLite>;
   recruitingPaused: boolean; canManage: boolean;
 };
 
 /** サロン: 候補一覧（スロット順・相性順はDBが決める。ここでは並べ替えない）。「さらに表示」は続きのカーソルを使う。 */
-export function CandidatesList({ storeId, mode, regionCodes, conditionKey, initialItems, initialCursor, avatarUrls: a0, latestScouts: l0, recruitingPaused, canManage }: Props) {
+export function CandidatesList({ storeId, mode, regionCodes, conditionKey, initialItems, initialCursor, avatarUrls: a0, latestScouts: l0, shampooStyles: s0, recruitingPaused, canManage }: Props) {
+  const [shampooStyles, setShampooStyles] = useState(s0);
   const [pager, setPager] = useState<PagerState<CandidateItem>>({ ...emptyPager<CandidateItem>(conditionKey), items: initialItems, nextCursor: initialCursor, exhausted: !initialCursor });
   const [avatars, setAvatars] = useState(a0);
   const [latest, setLatest] = useState(l0);
@@ -31,6 +33,7 @@ export function CandidatesList({ storeId, mode, regionCodes, conditionKey, initi
       const r = await loadMoreCandidatesAction({ storeId, mode, regionCodes: mode === "manual" ? regionCodes : undefined, cursor: pager.nextCursor as string });
       if (!r.success) { setError(r.error); return; }
       setPager((s) => appendPage(s, conditionKey, { items: r.items as CandidateItem[], next_cursor: r.nextCursor }));
+      setShampooStyles((styles) => ({ ...styles, ...r.shampooStyles }));
       setAvatars((a) => ({ ...a, ...(r.avatarUrls ?? {}) })); setLatest((l) => ({ ...l, ...(r.latestScouts ?? {}) }));
     });
   }
@@ -40,7 +43,7 @@ export function CandidatesList({ storeId, mode, regionCodes, conditionKey, initi
   const card = (s: CandidateItem) => (
     <div key={s.stylist_user_id}>
       {s.area_badge && <p className="mb-1.5 inline-block rounded-full bg-surface2 px-3 py-1 text-[11.5px] font-semibold text-charcoal">{AREA_BADGE_LABEL[s.area_badge]}</p>}
-      <StoreStylistCard storeId={storeId} stylist={s} avatarUrl={avatars[s.stylist_user_id] ?? null} match={toMatchResult(s.match) as StoreStylistMatchResult | null}
+      <StoreStylistCard storeId={storeId} stylist={{ ...s, shampoo_style: shampooStyles[s.stylist_user_id] }} avatarUrl={avatars[s.stylist_user_id] ?? null} match={toMatchResult(s.match) as StoreStylistMatchResult | null}
         latestScout={(latest[s.stylist_user_id] as unknown as Parameters<typeof StoreStylistCard>[0]["latestScout"]) ?? null} recruitingPaused={recruitingPaused} canManage={canManage} />
     </div>
   );

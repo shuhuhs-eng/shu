@@ -98,6 +98,7 @@ export default async function AdminVisitRequestDetail({ params }: Props) {
       <div className="mt-3 flex flex-wrap gap-2">
         <Link href={`/admin/stylists/${d.stylist_user_id}`} className={linkCls}>美容師の詳細</Link>
       </div>
+      <h2 id="visit-result" className="mt-6 scroll-mt-24 font-semibold text-ink">実施結果の確認</h2>
       {report && (
         <section className="mt-4 rounded-2xl border border-line bg-surface p-4" aria-label="美容師・サロンの回答">
           <h2 className="text-[14px] font-semibold text-ink">美容師・サロンの回答（マイページ）</h2>

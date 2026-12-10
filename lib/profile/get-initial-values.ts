@@ -62,6 +62,7 @@ export async function getProfileFormInitialValues(
     ageDisplayMode: ageMode.status === "ok" ? (ageMode.mode ?? "") : "",
     prefecture: pub?.prefecture ?? "",
     desiredWorkLocation: pub?.desired_work_location ?? "",
+    shampooStyle: pub?.shampoo_style ?? "",
     experienceYears: pub?.experience_years != null ? String(pub.experience_years) : "",
     currentPosition: pub?.current_position ?? "",
     specialties: pub?.specialties ?? [],

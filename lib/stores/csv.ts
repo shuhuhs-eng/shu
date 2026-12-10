@@ -1,3 +1,4 @@
+import { SHAMPOO_OPTIONS } from "@/lib/profile/shampoo";
 /**
  * 店舗の一括登録用CSVの読み取り（純粋関数。DBには触れない）。
  * 列: 店舗名・都道府県・市区町村・住所（任意）・規模（任意。1_5 / 6_15 / 16_30 / 31_plus、または「1〜5名」などの表示名）。
@@ -5,13 +6,14 @@
  * ★ここでは形式だけを見る。重複・都道府県の正しさ・既存店舗との重複はDBの preview_salon_stores が確認する（最終判断はDB）。
  */
 export const MAX_STORE_ROWS = 500;
-export type StoreRowInput = { store_name: string; prefecture: string; city: string; street_address: string; employee_size_code: string };
+export type StoreRowInput = { store_name: string; prefecture: string; city: string; street_address: string; employee_size_code: string; shampoo_style?: string };
 export type CsvParseResult = { rows: StoreRowInput[]; error: string | null; lineNumbers: number[] };
 
 const HEADERS: Record<string, keyof StoreRowInput> = {
   "店舗名": "store_name", "サロン名": "store_name", "store_name": "store_name", "name": "store_name",
   "都道府県": "prefecture", "prefecture": "prefecture",
   "市区町村": "city", "city": "city",
+  "シャンプー台": "shampoo_style", "shampoo_style": "shampoo_style",
   "住所": "street_address", "番地": "street_address", "street_address": "street_address", "address": "street_address",
   "規模": "employee_size_code", "従業員規模": "employee_size_code", "employee_size_code": "employee_size_code", "size": "employee_size_code",
 };
@@ -62,6 +64,7 @@ export function parseStoreCsv(text: string): CsvParseResult {
     const r: StoreRowInput = { store_name: "", prefecture: "", city: "", street_address: "", employee_size_code: "" };
     head.forEach((k, i) => { if (k) r[k] = (cells[i] ?? "").trim(); });
     r.employee_size_code = SIZE_LABELS[r.employee_size_code] ?? r.employee_size_code;
+    if (r.shampoo_style) r.shampoo_style = SHAMPOO_OPTIONS.find(({ label }) => label === r.shampoo_style)?.value ?? r.shampoo_style;
     rows.push(r);
   }
   return { rows, error: null, lineNumbers: sp.lines.slice(1) };
@@ -73,4 +76,4 @@ export const ROW_ERROR_LABEL: Record<string, string> = {
   street_too_long: "住所が長すぎます（200文字まで）", size_invalid: "規模が正しくありません（1_5 / 6_15 / 16_30 / 31_plus）",
   duplicate_in_file: "同じファイル内に同名の店舗があります", duplicate_existing: "この会社に同名の店舗が既にあります",
 };
-export const CSV_TEMPLATE = "店舗名,都道府県,市区町村,住所,規模\nミモザ 渋谷店,東京都,渋谷区,神南1-1-1,6_15\nミモザ 梅田店,大阪府,大阪市北区,,\n";
+export const CSV_TEMPLATE = "店舗名,都道府県,市区町村,住所,規模,シャンプー台\nミモザ 渋谷店,東京都,渋谷区,神南1-1-1,6_15,サイド\nミモザ 梅田店,大阪府,大阪市北区,,,両方可\n";

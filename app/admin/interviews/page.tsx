@@ -35,7 +35,7 @@ export default async function AdminInterviewsPage({ searchParams }: { searchPara
     <main className="mx-auto max-w-[900px] px-5 py-10">
       <PageHead
         title="面接・採用の進捗"
-        lead={<>面接の予定と、<b>面接予定日時を過ぎても結果が更新されていない</b>進捗を確認します。これは<b>面接が実施されたという意味ではありません</b>（延期・欠席・更新漏れを含みます）。自動の通知・督促は行いません。</>}
+        lead={<>面接の予定と、<b>面接予定日時を過ぎても結果が更新されていない</b>進捗を確認します。これは<b>面接が実施されたという意味ではありません</b>（延期・欠席・更新漏れを含みます）。当日の予定は運営ダッシュボードと通知欄で確認できます。</>}
       />
       <form method="get" className="mt-5 grid gap-3 rounded-2xl border border-line bg-surface p-4">
         <select name="view" defaultValue={view} className={sel} aria-label="表示する内容">
@@ -58,7 +58,7 @@ export default async function AdminInterviewsPage({ searchParams }: { searchPara
           <p className="mt-6 text-[11.5px] text-sub">{VIEW_LABEL[view]}: {res.data.total}件（基準時刻 {fmtJst(res.data.as_of)}）</p>
           <ul className="mt-2 space-y-3">
             {res.data.rows.map((r) => (
-              <li key={r.process_id} className="rounded-2xl border border-line bg-surface p-4">
+              <li key={r.process_id} id={`interview-${r.process_id}`} className="scroll-mt-24 rounded-2xl border border-line bg-surface p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-serif text-[15px] font-bold text-ink">{stylistLabel(r)}</span>
                   <span className="rounded-full bg-surface2 px-2 py-0.5 text-[11px] text-charcoal">{HIRING_STATUS_LABELS[r.status] ?? r.status}</span>

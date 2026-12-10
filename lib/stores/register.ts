@@ -28,7 +28,7 @@ export async function previewStores(deps: StoreRegisterDeps, orgId: string, rows
 }
 
 export async function addStores(deps: StoreRegisterDeps, orgId: string, requestId: string, rows: StoreRowInput[]): Promise<{ ok: true; count: number; repeated: boolean; storeIds: string[] } | { ok: false; error: string }> {
-  const { data, error } = await deps.rpc("add_salon_stores", { p_org: orgId, p_request_id: requestId, p_rows: rows });
+  const { data, error } = await deps.rpc(rows.every((row) => row.shampoo_style) ? "add_stores_with_shampoo" : "add_salon_stores", { p_org: orgId, p_request_id: requestId, p_rows: rows });
   if (error) { deps.log("addStores", error); return { ok: false, error: mapError(error.message) }; }
   const d = data as { count?: number; repeated?: boolean; store_ids?: string[] } | null;
   // 件数が送った行数と一致しないときは、成功と表示しない。

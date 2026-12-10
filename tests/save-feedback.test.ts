@@ -26,11 +26,11 @@ test("保存結果: 失敗は alert の領域に入り、成功の文言は出�
   assert.ok(!h.includes("保存しました") && !h.includes("<svg"));
 });
 
-test("プロフィール編集フォーム: 保存ボタン直下に結果を出し、保存処理（Server Action・RPC）は変えない", () => {
+test("プロフィール編集フォーム: 保存ボタン直下に結果を出し、フォームからプロフィール保存処理を呼ぶ", () => {
   const src = readFileSync("components/profile/profile-form.tsx", "utf8");
   assert.ok(src.indexOf("<SaveFeedback") > src.indexOf('type="submit"'), "結果の表示はボタンの後ろ（直下）");
   assert.ok(src.includes('"保存中…"') && src.includes("disabled={isPending}"));
   assert.ok(src.includes("saveProfileAction") && !src.includes("FormSuccessBanner"));
   const actions = readFileSync("lib/profile/actions.ts", "utf8");
-  assert.ok(actions.includes('rpc("save_stylist_profile_v2"') && actions.includes('rpc("save_stylist_profile"'));
+  assert.ok(actions.includes('rpc("save_stylist_profile_with_shampoo"'));
 });

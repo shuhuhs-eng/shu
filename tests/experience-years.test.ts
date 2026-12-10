@@ -1,4 +1,4 @@
-// 経験年数（案A: 全員任意）: 空欄=NULL（未登録）、明示的な0=0。保存処理（saveProfileAction）と表示・入力欄を確認する。
+// 新規入力の必須チェックと、保存済みの未登録／0年の表示を確認する。
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import Module from "node:module";
@@ -18,8 +18,7 @@ function fakeSupabase() {
           if (env.support === "error") return { data: null, error: { code: "XX000", message: "boom" } };
           return { data: null, error: null };
         }
-        // 立場（0071）未適用のDBとして扱う（このテストは経験年数の保存だけを確認する。立場の必須は profile-save-career-phase.test.ts）
-        if (table === "stylist_profiles" && cols.includes("career_phase")) return { data: null, error: { code: "42703", message: "column stylist_profiles.career_phase does not exist" } };
+        if (table === "stylist_profiles" && cols.includes("career_phase")) return { data: null, error: null };
         return { data: null, error: null };
       },
     }),
@@ -49,7 +48,7 @@ const { saveProfileAction } = require("../lib/profile/actions");
 function form(extra: Record<string, string | string[]> = {}): FormData {
   const f = new FormData();
   const base: Record<string, string | string[]> = {
-    publicName: "さくら", prefecture: "東京都", experienceYears: "3", specialties: ["カット"], employmentType: "full_time",
+    publicName: "さくら", prefecture: "東京都", experienceYears: "3", shampooStyle: "both", careerPhase: "experienced", specialties: ["カット"], employmentType: "full_time",
     jobChangeIntent: "passive", fullName: "山田 花子", ageBand: "30_34", gender: "female",
     valuePriorities: ["work_life_balance", "skill_growth", "income_stability"], visibility: "PUBLIC",
     desiredWorkLocation: "", currentPosition: "", bio: "", avatarPath: "", ...extra,
@@ -64,22 +63,24 @@ const run = async (f: FormData, support: typeof env.support = "ok", rpcError = f
 const names = () => env.calls.map((c) => c.name);
 
 
-const pick = () => env.calls[0].args.p_experience_years;
+const pick = () => (env.calls[0].args.p_profile as Record<string, unknown>).p_experience_years;
 const ok = { birthDate: "1990-04-01", ageDisplayMode: "exact" };
 
-test("保存: 空欄・空白は NULL（未登録）としてDBへ渡す（0へ変換しない）。対応済み・従来どちらの保存関数でも同じ", async () => {
+test("保存: 空欄や空白の経験年数は必須エラー、無効なシャンプー台も保存できない", async () => {
   for (const v of ["", "  "]) {
-    assert.equal((await run(form({ ...ok, experienceYears: v }))).error, undefined);
-    assert.equal(names()[0], "save_stylist_profile_v2");
-    assert.strictEqual(pick(), null, JSON.stringify(v));
+    const result = await run(form({ ...ok, experienceYears: v }));
+    assert.ok(result.fieldErrors?.experienceYears);
+    assert.deepEqual(names(), []);
   }
-  await run(form({ experienceYears: "" }), "unsupported");
-  assert.equal(names()[0], "save_stylist_profile");
-  assert.strictEqual(pick(), null);
+  const invalid = await run(form({ ...ok, shampooStyle: "invalid" }));
+  assert.ok(invalid.fieldErrors?.shampooStyle);
+  assert.deepEqual(names(), []);
 });
 
 test("保存: 明示的な 0 は 0、数字はそのまま（NULLと区別される）", async () => {
   await run(form({ ...ok, experienceYears: "0" })); assert.strictEqual(pick(), 0);
+  assert.deepEqual(names(), ["save_stylist_profile_with_shampoo"]);
+  assert.equal(env.calls[0].args.p_shampoo_style, "both");
   await run(form({ ...ok, experienceYears: "5" })); assert.strictEqual(pick(), 5);
   await run(form({ ...ok, experienceYears: "60" })); assert.strictEqual(pick(), 60);
 });
@@ -122,6 +123,8 @@ test("サロン向け・本人プレビュー共通の部品: NULLは「経験�
   const html = (y: number | null) => renderToStaticMarkup(createElement(StylistPublicView, { data: { ...base, experienceYears: y } })).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   assert.ok(/経験年数 未登録/.test(html(null)) && !/0年/.test(html(null)));
   assert.ok(/経験年数 0年/.test(html(0)) && !/未登録/.test(html(0)));
+  const withShampoo = renderToStaticMarkup(createElement(StylistPublicView, { data: { ...base, experienceYears: 0, shampooStyle: "both" } }));
+  assert.match(withShampoo, /シャンプー台.*両方可/);
   const preview = readFileSync("app/stylist/profile/preview/page.tsx", "utf8");
   assert.ok(preview.includes("StylistPublicView") && preview.includes("experienceYears: pub.experience_years"), "本人プレビューもサロンと同じ部品・同じ値");
 });
@@ -135,18 +138,18 @@ test("サロン側の各画面は共通の文言関数を使い、NULLでも「�
   assert.ok(readFileSync("app/admin/stylists/[userId]/page.tsx", "utf8").includes("formatExperienceValue("));
 });
 
-test("入力欄: 編集・登録ウィザードとも経験年数は任意（requiredなし・必須チェックなし）", () => {
+test("入力欄: 編集・登録ウィザードとも経験年数は必須", () => {
   const edit = readFileSync("components/profile/profile-form.tsx", "utf8");
   const wiz = readFileSync("components/profile/stylist-onboarding-wizard.tsx", "utf8");
   for (const [name, s] of [["edit", edit], ["wizard", wiz]] as const) {
     const i = s.indexOf('name="experienceYears"');
     const block = s.slice(i, i + 400);
-    assert.ok(block.includes("（任意）") && block.includes("required={false}"), name);
+    assert.ok(block.includes("（必須）") && /\brequired\s/.test(block), name);
   }
-  assert.ok(!wiz.includes("美容師経験年数を入力してください"));
+  assert.ok(wiz.includes("美容師経験年数を入力してください"));
 });
 
-test("既存の値は変更しない: この変更はDB・SQLを含まず、読み込みは保存済みの値をそのまま文字列にする", () => {
+test("読み込みは保存済みの値をそのまま文字列にする", () => {
   const init = readFileSync("lib/profile/get-initial-values.ts", "utf8");
   assert.ok(init.includes('pub?.experience_years != null ? String(pub.experience_years) : ""'));
 });

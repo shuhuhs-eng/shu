@@ -51,7 +51,7 @@ export async function AreaCandidatesBody({ supabase, storeId, mode, codes, canMa
           <p className="mb-3 text-[12px] text-sub">{result.page.counts.total}人が見つかりました（相性が高い順）</p>
           <CandidatesList key={conditionKey(storeId, mode, codes)} storeId={storeId} mode={mode} regionCodes={codes} conditionKey={conditionKey(storeId, mode, codes)}
             initialItems={result.page.items as unknown as CandidateItem[]} initialCursor={result.page.next_cursor}
-            avatarUrls={extra?.avatarUrls ?? {}} latestScouts={extra?.latestScouts ?? {}} recruitingPaused={recruitingPaused} canManage={canManage} />
+            shampooStyles={extra?.shampooStyles ?? {}} avatarUrls={extra?.avatarUrls ?? {}} latestScouts={extra?.latestScouts ?? {}} recruitingPaused={recruitingPaused} canManage={canManage} />
         </div>
       )}
     </div>
