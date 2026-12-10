@@ -126,7 +126,7 @@ export async function respondScout(
   const supabase = await createClient();
   const { scoutId, response } = parsed.data;
   let error: { code?: string; message: string } | null;
-  if (response === "visit_requested" || response === "trial_requested") {
+  if (response === "visit_requested" || response === "trial_requested" || response === "interview_requested") {
     // 見学・体験勤務は希望日時と一緒に1つのRPCで保存する（日時なしの返信だけが成功する状態を作らない。旧RPCへは戻さない）。
     const slots = parseVisitPreferences(parsed.data.preferredSlots ?? []);
     if (!slots.ok) return { success: false, error: slots.error };

@@ -20,8 +20,10 @@ const AUDIENCE_LABEL: Record<"salon" | "stylist", string> = { salon: "サロン�
  * エラーになるため、呼び出し元page.tsx側でその場合は何も表示しない設計にしている。
  */
 export function VisitRequestThreadSection({
-  threads,
+  threads, stylistName, salonName,
 }: {
+  stylistName: string;
+  salonName: string;
   threads: { row: AdminThreadRow; detail: AdminThreadDetail | null }[];
 }) {
   if (threads.length === 0) {
@@ -38,10 +40,10 @@ export function VisitRequestThreadSection({
       {threads.map(({ row, detail }) => (
         <div key={row.id} className="rounded-2xl border border-line bg-surface p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-surface2 px-2 py-0.5 text-[11px] font-semibold text-charcoal">{AUDIENCE_LABEL[row.audience]}</span>
+            <span className="rounded-full bg-surface2 px-2 py-0.5 text-[11px] font-semibold text-charcoal">{AUDIENCE_LABEL[row.audience]} · {row.audience === "salon" ? salonName : stylistName}</span>
             <span className="text-[13px] font-semibold text-ink">{row.subject}</span>
             {row.status === "waiting_admin" && (
-              <span className="rounded-full bg-[#C24545]/10 px-2 py-0.5 text-[11px] font-bold text-[#8A2E2E]">返信待ち</span>
+              <span className="rounded-full bg-[#C24545]/10 px-2 py-0.5 text-[11px] font-bold text-[#8A2E2E]">相手から返信あり</span>
             )}
           </div>
           {!detail ? (
@@ -52,13 +54,8 @@ export function VisitRequestThreadSection({
               <MessageForm
                 action={postAdminMessageAction}
                 initialRequestId={requestIdFrom(undefined)}
-                hidden={{ thread_id: row.id }}
-                kinds={[
-                  { value: "to_recipient", label: "相手に送信（相手に見えます）" },
-                  { value: "internal_note", label: "運営内部メモ（相手には見えません）" },
-                  { value: "offline_log", label: "電話・対面などの記録（相手には見えません）" },
-                ]}
-                submitLabel="追加する"
+                hidden={{ thread_id: row.id, kind: "to_recipient" }}
+                submitLabel="送信する"
                 note="二重に押しても、同じ内容は1件だけ保存されます。通知メールは送信されません。"
               />
             </>

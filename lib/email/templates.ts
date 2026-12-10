@@ -32,7 +32,7 @@ const NOTICE: Record<NoticeKey, Body> = {
   hiring_interview_changed: { subject: "【Beauty Reach】面接の日程に変更があります", lines: ["面接の日程に関するお知らせが届いています。", "詳細の確認と必要な操作は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
   hiring_update: { subject: "【Beauty Reach】進捗に関するお知らせがあります", lines: ["採用の進捗に関するお知らせが届いています。", "内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
   // 運営との連絡（既存のメッセージ機能）。件名・本文の中身は載せない。
-  message_received: { subject: "【Beauty Reach】画面に連絡があります", lines: ["Beauty Reach の画面に連絡があります。", "内容の確認と返信は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
+  message_received: { subject: "【Beauty Reach】画面に連絡があります", lines: ["ビューティーリーチエージェントから連絡が届いています。", "内容の確認と返信は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
   message_reply_received: { subject: "【Beauty Reach】画面に返信があります", lines: ["連絡への返信が届いています。", "内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
   // 条件・実績・年齢開示に関わるものは、種類も中身も書かず「連絡がある」ことだけ伝える。
   offer_update: { subject: "【Beauty Reach】画面に連絡があります", lines: ["Beauty Reach の画面に連絡があります。", "内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },

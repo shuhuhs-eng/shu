@@ -46,22 +46,18 @@ export function StoreInterestButton({ storeId, interestState }: Props) {
   const [pending, startTransition] = useTransition();
   // 0139: 見学・体験勤務は、送信確定の前に希望日時を入力する（面接は従来どおりすぐ送信）。
   const emptySlots = () => Array.from({ length: VISIT_PREFERENCE_INITIAL_SLOTS }, () => "");
-  const [dateKind, setDateKind] = useState<"visit" | "trial" | null>(null);
+  const [dateKind, setDateKind] = useState<InterestKind | null>(null);
   const [preferredSlots, setPreferredSlots] = useState<string[]>(emptySlots);
   const [slotError, setSlotError] = useState<string | null>(null);
 
   function send(kind: InterestKind) {
     if (unknown || state[kind]) return; // 送信済みの主ボタンからは何もしない
-    if (kind === "visit" || kind === "trial") {
-      setError(null);
-      setSlotError(null);
-      if (dateKind !== kind) setPreferredSlots(emptySlots());
-      setDateKind(kind);
-      return;
-    }
-    run(kind, true);
+    setError(null);
+    setSlotError(null);
+    if (dateKind !== kind) setPreferredSlots(emptySlots());
+    setDateKind(kind);
   }
-  function sendWithDates(kind: "visit" | "trial") {
+  function sendWithDates(kind: InterestKind) {
     const parsed = parseVisitPreferences(preferredSlots);
     if (!parsed.ok) {
       setSlotError(parsed.error);
@@ -120,7 +116,7 @@ export function StoreInterestButton({ storeId, interestState }: Props) {
                   ? `${INTEREST_KIND_LABELS[kind]}を送信済み`
                   : INTEREST_KIND_LABELS[kind]}
             </button>
-            {(kind === "visit" || kind === "trial") && dateKind === kind && !on && !unknown && (
+            {dateKind === kind && !on && !unknown && (
               <div data-kind={kind} data-role="dates">
                 <VisitPreferenceFields values={preferredSlots} onChange={setPreferredSlots} disabled={pending} error={slotError} />
                 <div className="mt-2 grid grid-cols-2 gap-2">

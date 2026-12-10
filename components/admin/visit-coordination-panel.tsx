@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { forwardVisitToSalon, notifyVisitSchedule, recordSalonResponse, recordVisitSlots, setVisitSlotSelection, setVisitTime } from "@/lib/admin/visit-requests-actions";
+import { confirmVisitSchedule, forwardVisitToSalon, recordSalonResponse, recordVisitSlots, setVisitSlotSelection } from "@/lib/admin/visit-requests-actions";
 import { KIND_LABELS, SALON_RESPONSE_LABELS, kindHasFee, type VisitDetail } from "@/lib/admin/visit-requests-shared";
 import { isoToJstLocal } from "@/lib/interests/visit-preferences";
 
@@ -61,25 +61,18 @@ export function VisitCoordinationPanel({ d, stylistName, storeName, stylistSlotO
     setSlotInputs(preferredSlots.map(isoToJstLocal));
     setMsg(null);
   }
-  // ④ 時刻
+  const [date, setDate] = useState(d.scheduled_on ?? "");
   const [time, setTime] = useState((d.scheduled_time ?? "").slice(0, 5));
-  // ⑤ 確定の連絡
-  const dateText = d.scheduled_on ? `${d.scheduled_on.replace(/-/g, "/")}` : "";
-  const when = `${dateText} ${(d.scheduled_time ?? time).slice(0, 5)}`;
-  const [nSubject, setNSubject] = useState(`${kind}の日時が決まりました`);
-  const [nStylist, setNStylist] = useState(`${kind}の日時が決まりました。\n日時: ${when}\nサロン: ${storeName}\n当日までに変更が必要な場合は、運営までご連絡ください。`);
-  const [nSalon, setNSalon] = useState(`${stylistName}さんの${kind}の日時が決まりました。\n日時: ${when}\n当日までに変更が必要な場合は、運営までご連絡ください。`);
-  const [nRidS] = useState(newId); const [nRidO] = useState(newId);
-
+  const [nRidS] = useState(newId);
+  const [nRidO] = useState(newId);
   const slots = d.slots ?? [];
-  const canTime = d.status === "scheduling" || d.status === "scheduled";
-  const canNotify = d.status === "scheduled" && !!d.scheduled_on && !!d.scheduled_time && !d.schedule_notified_at;
+  const canSchedule = (d.status === "scheduling" || d.status === "scheduled" || (d.status === "reviewing" && !!d.salon_notified_at)) && !d.schedule_notified_at;
 
   return (
     <section className="mt-6 rounded-2xl border border-line bg-surface p-4" aria-labelledby="coord-h" data-testid="visit-coordination">
       <h2 id="coord-h" className="text-[13px] font-bold text-ink">三者間の調整（運営が間に入ります）</h2>
       <p className="mt-1 text-[11.5px] leading-relaxed text-sub">
-        流れ: ①サロンへ連絡 → ②サロンの回答を記録 → ③双方の日程候補を記録 → ④日時を確定 → ⑤双方へ連絡 → 実施後に双方へ確認。
+        流れ: ①サロンへ連絡 → ②サロンの回答を記録 → ③双方の日程候補を記録 → ④日時を確定して双方へ連絡 → 実施後に双方へ確認。
         {kindHasFee(d.kind) ? "見学・体験入店は、双方の「実施された」確認後に請求の対象になります。" : "面接のみでは料金は発生しません。"}
       </p>
       <ol className="mt-3 grid gap-1 text-[12px] text-charcoal">
@@ -95,7 +88,7 @@ export function VisitCoordinationPanel({ d, stylistName, storeName, stylistSlotO
         {preferredSlots === null ? (
           <p role="alert" className="mt-1 text-[12px] text-[#8A2E2E]">希望日時を取得できませんでした。読み込み直してください（「希望なし」ではありません）。</p>
         ) : preferredSlots.length === 0 ? (
-          <p className="mt-1 text-[12px] text-sub">希望日時の登録はありません（面接の希望や、希望日時の入力より前の受付など）。</p>
+          <p className="mt-1 text-[12px] text-sub">希望日時の登録はありません。</p>
         ) : (
           <>
             <ul className="mt-1 grid gap-0.5 text-[12px] text-charcoal">
@@ -161,22 +154,16 @@ export function VisitCoordinationPanel({ d, stylistName, storeName, stylistSlotO
               onClick={() => void run(() => recordVisitSlots({ visitRequestId: d.id, party, slots: slotInputs.filter(Boolean), note: slotNote.trim() || null }), () => setSlotInputs(["", ""]))}>候補を記録する</button>
           </div>
 
-          {canTime && (
+          {canSchedule && (
             <div className="grid gap-2">
-              <h3 className="text-[12.5px] font-bold text-ink">④ 確定する時刻（日付は上の「状態を更新する」で確定）</h3>
+              <h3 className="text-[12.5px] font-bold text-ink">④ 日程を確定する（日本時間）</h3>
+              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="確定する日付" className={sel} />
               <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="確定する時刻（日本時間）" className={sel} />
-              <button type="button" disabled={busy || !time} className={btn} onClick={() => void run(() => setVisitTime({ visitRequestId: d.id, time }))}>時刻を保存する</button>
-            </div>
-          )}
-
-          {canNotify && (
-            <div className="grid gap-2">
-              <h3 className="text-[12.5px] font-bold text-ink">⑤ 日時の確定を双方へ連絡する</h3>
-              <input value={nSubject} onChange={(e) => setNSubject(e.target.value)} maxLength={120} aria-label="確定連絡の件名" className={sel} />
-              <label className="text-[12px] text-sub">美容師へ<textarea value={nStylist} onChange={(e) => setNStylist(e.target.value)} maxLength={4000} className={ta + " mt-1"} /></label>
-              <label className="text-[12px] text-sub">サロンへ<textarea value={nSalon} onChange={(e) => setNSalon(e.target.value)} maxLength={4000} className={ta + " mt-1"} /></label>
-              <button type="button" disabled={busy || !nRidS || !nRidO} className={btn}
-                onClick={() => void run(() => notifyVisitSchedule({ visitRequestId: d.id, ridStylist: nRidS, ridSalon: nRidO, subject: nSubject, bodyStylist: nStylist, bodySalon: nSalon }))}>双方へ連絡する</button>
+              <p className="text-[12px] text-sub">確定した日付と時刻を、美容師とサロンの両方に通知します。</p>
+              <button type="button" disabled={busy || !date || !time || !nRidS || !nRidO} className={btn}
+                onClick={() => void run(() => confirmVisitSchedule({
+                  visitRequestId: d.id, expectedUpdatedAt: d.updated_at, date, time, ridStylist: nRidS, ridSalon: nRidO,
+                }))}>日程を確定して双方に通知する</button>
             </div>
           )}
         </div>

@@ -171,7 +171,7 @@ export default async function SalonMyPage({ searchParams }: { searchParams?: Pro
   const interests: ReceivedInterest[] = receivedInterests ?? [];
   const { data: salaryOffers } = await supabase.from("salary_offers").select("*").eq("salon_user_id", user.id).order("created_at", { ascending: false });
 
-  const { notifications, unreadCount } = await getNotificationsForBell(supabase, user.id);
+  const { notifications, unreadCount } = await getNotificationsForBell(supabase, user.id, "salon");
   const unreadRefs = await getUnreadNotificationRefs(supabase, user.id);
 
   // ★カード単位バッジ(美容師ごと): その美容師のsalary_offers id群

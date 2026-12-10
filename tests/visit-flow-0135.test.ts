@@ -92,7 +92,7 @@ test("運営の操作: DBの拒否は日本語の案内にし、生のエラー�
 
 test("三者間の調整画面: ①連絡→②回答→③候補→④確定→⑤双方への連絡。美容師とサロンの直接のやり取りは無い", () => {
   const p = src("components/admin/visit-coordination-panel.tsx");
-  for (const k of ["サロンへ連絡する", "サロンの回答を記録する", "日程候補を記録する", "確定する時刻", "双方へ連絡する", "forwardVisitToSalon", "recordSalonResponse", "recordVisitSlots", "setVisitTime", "notifyVisitSchedule"]) assert.ok(p.includes(k), k);
+  for (const k of ["サロンへ連絡する", "サロンの回答を記録する", "日程候補を記録する", "確定する時刻", "日程を確定して双方に通知する", "forwardVisitToSalon", "recordSalonResponse", "recordVisitSlots", "confirmVisitSchedule"]) assert.ok(p.includes(k), k);
   assert.match(p, /送る前にはサロンには見えません/);
   assert.match(src("app/admin/visit-requests/[id]/page.tsx"), /VisitCoordinationPanel/);
   // 運営の画面だけ: 受付の詳細は運営権限が必要

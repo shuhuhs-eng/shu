@@ -81,3 +81,8 @@ export const inboxGetVisitStylistProfile = (s: Supa, threadId: string) =>
   guardUuid(threadId)
     ? rpc<Record<string, unknown> | null>(s, "inbox_get_visit_stylist_profile", { p_thread_id: threadId })
     : Promise.resolve<Result<Record<string, unknown> | null>>({ ok: false, reason: "not_found", message: mapMessageError("thread not found") });
+
+export const adminGetVisitParticipants = (s: Supa, id: string) =>
+  rpc<{ store_name: string; organization_name: string; stylist_public_name: string | null; stylist_full_name: string | null } | null>(
+    s, "admin_get_visit_participants", { p_id: id },
+  );

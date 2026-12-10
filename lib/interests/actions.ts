@@ -34,7 +34,7 @@ export async function setStoreInterestAction(
 
   // 見学・体験勤務の新規送信は、希望日時と一緒に1つのRPCで保存する。
   // 日時の保存に失敗したときに日時なしの希望だけが成功しないよう、旧RPCへは戻さない。
-  if (interested && (kind === "visit" || kind === "trial")) {
+  if (interested) {
     const slots = parseVisitPreferences(Array.isArray(preferredSlots) ? preferredSlots : []);
     if (!slots.ok) return { success: false, error: slots.error };
     const { error: prefError } = await supabase.rpc("send_store_interest_with_visit_preferences", {

@@ -51,8 +51,8 @@ test("希望日時: 運営画面の取り込み用に、保存値を日本時間
   assert.equal(P.isoToJstLocal("2026-12-10T10:00:00+09:00"), "2026-12-10T10:00");
 });
 
-test("スカウト返信: 見学・体験勤務は希望日時つきRPCを呼ぶ", async () => {
-  for (const response of ["visit_requested", "trial_requested"]) {
+test("スカウト返信: 見学・体験勤務・面接は希望日時つきRPCを呼ぶ", async () => {
+  for (const response of ["visit_requested", "trial_requested", "interview_requested"]) {
     reset();
     const r = await respondScout({ scoutId: SCOUT, response, responseMessage: null, preferredSlots: ["2090-01-02T10:00", ""] });
     assert.deepEqual(r, { success: true });
@@ -71,8 +71,8 @@ test("スカウト返信: 見学・体験勤務で日時が無い・不正なら
   assert.equal(r.success, false);
   assert.deepEqual(env.calls.map((c) => c.name), ["respond_scout_with_visit_preferences"]);
 });
-test("スカウト返信: 面接・検討中・見送りは従来の respond_scout のまま", async () => {
-  for (const response of ["interview_requested", "considering", "declined"]) {
+test("スカウト返信: 検討中・見送りは従来の respond_scout のまま", async () => {
+  for (const response of ["considering", "declined"]) {
     reset();
     const r = await respondScout({ scoutId: SCOUT, response, responseMessage: null });
     assert.deepEqual(r, { success: true });

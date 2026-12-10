@@ -52,7 +52,7 @@ export function StylistScoutCard({ scout, salonName, history, storeId = null, ar
   }
 
   async function answer(response: "visit_requested" | "trial_requested" | "interview_requested" | "considering" | "declined") {
-    const needsDates = response === "visit_requested" || response === "trial_requested";
+    const needsDates = response === "visit_requested" || response === "trial_requested" || response === "interview_requested";
     if (needsDates) {
       const parsed = parseVisitPreferences(preferredSlots);
       if (!parsed.ok) {
@@ -133,9 +133,7 @@ export function StylistScoutCard({ scout, salonName, history, storeId = null, ar
                   <p className="mt-1 text-[11.5px] leading-relaxed text-sub">
                     送信すると、まず運営に届きます。運営が内容を確認してサロンへ連絡し、双方の日程を調整します（日程や参加は確定していません）。
                   </p>
-                  {(step === "visit_requested" || step === "trial_requested") && (
-                    <VisitPreferenceFields values={preferredSlots} onChange={setPreferredSlots} disabled={busy} error={slotError} />
-                  )}
+                  <VisitPreferenceFields values={preferredSlots} onChange={setPreferredSlots} disabled={busy} error={slotError} />
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     <button disabled={busy} onClick={() => { setStep("choice"); setSlotError(null); }} className="rounded-full border border-line py-2 text-[11px]">戻る</button>
                     <button disabled={busy} onClick={() => void answer(step)} className="rounded-full bg-[#285B45] py-2 text-[11px] font-bold text-white">{busy ? "送信中..." : "送信する"}</button>

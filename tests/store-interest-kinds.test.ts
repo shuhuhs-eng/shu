@@ -28,8 +28,8 @@ const MISSING = { code: "PGRST202", message: "Could not find the function public
 const FUTURE = ["2090-05-21T11:30", "", "2090-05-22T14:00"];   // 空欄は除外される
 const FUTURE_SLOTS = ["2090-05-21T11:30:00+09:00", "2090-05-22T14:00:00+09:00"];
 
-test("取消（全種別）と面接の送信は v2 を種別つきで1回だけ呼ぶ", async () => {
-  for (const [kind, on] of [["visit", false], ["trial", false], ["interview", false], ["interview", true]] as const) {
+test("取消（全種別）は v2 を種別つきで1回だけ呼ぶ", async () => {
+  for (const [kind, on] of [["visit", false], ["trial", false], ["interview", false]] as const) {
     reset();
     const r = await setStoreInterestAction(S, kind, on);
     assert.deepEqual(r, { success: true });
@@ -37,7 +37,7 @@ test("取消（全種別）と面接の送信は v2 を種別つきで1回だけ
   }
 });
 test("0139: 見学・体験勤務の送信は希望日時つきRPCを1回だけ呼ぶ（日本時間・空欄除外）", async () => {
-  for (const kind of ["visit", "trial"]) {
+  for (const kind of ["visit", "trial", "interview"]) {
     reset();
     const r = await setStoreInterestAction(S, kind, true, FUTURE);
     assert.deepEqual(r, { success: true });
@@ -45,7 +45,7 @@ test("0139: 見学・体験勤務の送信は希望日時つきRPCを1回だけ�
   }
 });
 test("0139: 見学・体験勤務は希望日時が無い・不正なら送信しない（DBを呼ばない）", async () => {
-  for (const kind of ["visit", "trial"]) for (const slots of [undefined, [], ["", ""], ["2000-01-01T10:00"], ["2090-05-21T11:30", "2090-05-21T11:30"], ["2090-02-30T10:00"], Array.from({ length: 6 }, (_, i) => `2090-05-2${i}T10:00`)]) {
+  for (const kind of ["visit", "trial", "interview"]) for (const slots of [undefined, [], ["", ""], ["2000-01-01T10:00"], ["2090-05-21T11:30", "2090-05-21T11:30"], ["2090-02-30T10:00"], Array.from({ length: 6 }, (_, i) => `2090-05-2${i}T10:00`)]) {
     reset();
     const r = await setStoreInterestAction(S, kind, true, slots);
     assert.equal(r.success, false);
@@ -80,7 +80,7 @@ test("DB未適用: 見学の取消は旧RPCで行える", async () => {
 test("DB未適用: 体験入店・面接は旧RPCへ読み替えず（見学として保存しない）準備中を返す", async () => {
   for (const kind of ["trial", "interview"]) {
     reset(); env.errFor.set_store_interest_v2 = MISSING;
-    const r = await setStoreInterestAction(S, kind, kind === "trial" ? false : true);
+    const r = await setStoreInterestAction(S, kind, false);
     assert.equal(r.success, false);
     assert.deepEqual(env.calls.map((c) => c.name), ["set_store_interest_v2"]);
   }
@@ -92,7 +92,7 @@ test("停止中店舗への新規送信は専用メッセージ（見学・体�
     reset();
     env.errFor.set_store_interest_v2 = { message: "recruiting is paused for this organization" };
     env.errFor.send_store_interest_with_visit_preferences = { message: "recruiting is paused for this organization" };
-    const r = await setStoreInterestAction(S, kind, true, kind === "interview" ? undefined : FUTURE);
+    const r = await setStoreInterestAction(S, kind, true, FUTURE);
     assert.deepEqual(r, { success: false, error: RECRUITING_PAUSED_MESSAGE });
   }
 });

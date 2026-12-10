@@ -8,12 +8,13 @@ import { VisitRequestPanel } from "@/components/admin/visit-request-panel";
 import { VisitCoordinationPanel } from "@/components/admin/visit-coordination-panel";
 import { listVisitSlotsForParty } from "@/lib/admin/visit-requests-actions";
 import { VisitRequestThreadSection } from "@/components/admin/visit-request-thread-section";
-import { adminGetThread, adminGetVisitPreferences, adminGetVisitSlotResponses, adminListThreads } from "@/lib/messages/rpc";
+import { adminGetVisitParticipants, adminGetThread, adminGetVisitPreferences, adminGetVisitSlotResponses, adminListThreads } from "@/lib/messages/rpc";
 import { listPartyReports } from "@/lib/party-reports/actions";
 import { ADMIN_STATE_LABELS, RESULT_LABELS } from "@/lib/party-reports/shared";
 import { AdminPartyReportActions } from "@/components/party-reports/admin-party-report-actions";
 import { WorkLogList } from "@/components/admin/work-log-list";
 import { VisitFeePanel, type FeeView } from "@/components/admin/visit-fee-panel";
+import { manualBillingEnabled } from "@/lib/billing/hire-flags";
 import { visitFeeEnabled } from "@/lib/billing/visit-fee-flag";
 import { isPlatformAdmin } from "@/lib/admin/is-admin";
 import { loadOperators, loadWorkRecords } from "@/lib/admin/work-log-loader";
@@ -39,9 +40,12 @@ export default async function AdminVisitRequestDetail({ params }: Props) {
         .map((r) => ({ id: r.request_id as string, label: `${ENTRANCE_LABELS[r.entrance]} / ${STATUS_LABELS[r.status]}${r.scheduled_on ? ` / ${r.scheduled_on}` : ""}` }))
     : [];
   // 連絡文の宛名（一覧から引く。見つからない場合は汎用の呼び方）
-  const self = all.ok ? all.data.rows.find((r) => r.request_id === d.id) : undefined;
+  const participants = await adminGetVisitParticipants(supabase, id);
+  const self = (participants.ok && participants.data) || (all.ok ? all.data.rows.find((r) => r.request_id === d.id) : undefined);
   const stylistName = self?.stylist_public_name ?? "美容師";
   const storeName = self?.store_name ?? "対象サロン";
+  const salonName = [self?.organization_name, self?.store_name].filter(Boolean).join(" ／ ") || storeName;
+  const adminStylistName = self?.stylist_full_name || stylistName;
   // 料金（責任者のみ・機能フラグ有効時のみ。0108適用前は呼ばない）。取得に失敗したら「0件」ではなく取得失敗を表示する。
   let fee: FeeView | null = null; let feeError = false;
   if (kindHasFee(d.kind) && visitFeeEnabled() && d.occurrence_id && d.status === "attended" && (await isPlatformAdmin(supabase))) {
@@ -82,6 +86,8 @@ export default async function AdminVisitRequestDetail({ params }: Props) {
       <PageHead title={`${KIND_LABELS[d.kind] ?? d.kind}の受付`} lead={<>入口: {ENTRANCE_LABELS[d.source_kind] ?? d.source_kind}。状態: <b>{STATUS_LABELS[d.status] ?? d.status}</b>。受付や状態の変更でカード請求・決済は行われません。{kindHasFee(d.kind) ? "サロンと本人の双方の「実施された」確認が記録された後に状態を「実施済み」にすると、見学・体験入店の請求記録（未払い）が自動で作られます（利用者への通知は送られません）。実際の請求・入金は運営が手動で記録するまで確定しません。" : "面接のみでは料金は発生しません（実施済みにしても請求の記録は作られません）。"}</>} />
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-2xl border border-line bg-surface p-4 text-[12.5px] text-sub">
         {d.source_cancelled && (<><dt>入口の希望</dt><dd className="font-semibold text-[#8A2E2E]">{SOURCE_CANCELLED_TEXT}</dd></>)}
+        <dt>サロン・店舗</dt><dd className="font-semibold text-ink">{salonName}</dd>
+        <dt>美容師</dt><dd className="font-semibold text-ink">{adminStylistName}</dd>
         <dt>現在の担当</dt><dd className="text-charcoal">{!opsRes.ok ? "取得できませんでした" : d.assigned_admin_id ? nameOf(d.assigned_admin_id, ops) : "未割当"}</dd>
         <dt>サロンの回答</dt><dd className="text-charcoal">{d.salon_notified_at ? (SALON_RESPONSE_LABELS[d.salon_response ?? "pending"] ?? "—") : "サロンへ未連絡"}</dd>
         <dt>実施日</dt><dd className="text-charcoal">{d.scheduled_on ?? "未定"}{d.scheduled_time ? ` ${d.scheduled_time.slice(0, 5)}` : ""}</dd>
@@ -101,7 +107,7 @@ export default async function AdminVisitRequestDetail({ params }: Props) {
         </section>
       )}
       <VisitCoordinationPanel key={`${d.updated_at}:${d.salon_notified_at ?? ""}:${d.salon_responded_at ?? ""}:${d.scheduled_time ?? ""}:${d.schedule_notified_at ?? ""}:${(d.slots ?? []).length}`} d={d} stylistName={stylistName} storeName={storeName} stylistSlotOptions={stylistSlotOptions} preferredSlots={preferencesRes.ok ? preferencesRes.data : null} />
-      {threadsRes.ok && <VisitRequestThreadSection threads={threadDetails} />}
+      {threadsRes.ok && <VisitRequestThreadSection threads={threadDetails} stylistName={adminStylistName} salonName={salonName} />}
       {slotResponsesRes.ok && slotResponsesRes.data.length > 0 && (
         <section className="mt-6 rounded-2xl border border-line bg-surface p-4" aria-label="候補日時への回答">
           <h2 className="text-[13px] font-bold text-ink">候補日時への回答（本文とは別に記録）</h2>
@@ -119,6 +125,9 @@ export default async function AdminVisitRequestDetail({ params }: Props) {
       )}
       <VisitRequestPanel key={d.updated_at} d={d} mergeCandidates={mergeCandidates} meId={user.id} assignees={opsRes.ok ? assigneeOptions(ops, d.assigned_admin_id) : null} stylistSlotOptions={stylistSlotOptions} salonSlotOptions={salonSlotOptions} />
       {fee && <VisitFeePanel fee={fee} />}
+      {d.kind === "interview" && d.status === "attended" && (
+        <p className="mt-4 text-[13px]">面接は無料です。<Link href="/admin/hire-agreements" className="font-semibold underline">採用契約・採用料</Link>で入社を確認してください。{manualBillingEnabled() && await isPlatformAdmin(supabase) && <> 確認後は<Link href="/admin/manual-billing" className="font-semibold underline">手動請求・入金</Link>で請求書を発行できます。</>}</p>
+      )}
       {feeError && <p role="alert" className="mt-4 text-[12.5px] font-semibold text-[#8A2E2E]">料金情報を取得できませんでした。読み込み直してください（「料金なし」ではありません）。</p>}
       <WorkLogList log={log} loaded={recRes.ok} />
     </main>

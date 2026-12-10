@@ -3,6 +3,9 @@ import type { Database } from "@/types/database";
 
 type NotificationRow = Database["public"]["Tables"]["notifications"]["Row"];
 
+const visitRequestNoticeTitles = '("サロン見学の希望が届きました","体験入店の希望が届きました","面接の希望が届きました")';
+const salonNoticeFilter = `and(type.neq.stylist_interest_received,type.neq.scout_responded),title.not.in.${visitRequestNoticeTitles}`;
+
 /**
  * マイページ上部の通知ベル用に、直近の通知一覧と未読件数を取得する。
  * 未読件数は一覧の件数上限（30件）に依存せず、常にDBの現在値を別クエリで
@@ -11,19 +14,13 @@ type NotificationRow = Database["public"]["Tables"]["notifications"]["Row"];
 export async function getNotificationsForBell(
   supabase: SupabaseClient<Database>,
   userId: string,
+  role?: "stylist" | "salon" | "admin",
 ): Promise<{ notifications: NotificationRow[]; unreadCount: number }> {
+  const list = supabase.from("notifications").select("*").eq("user_id", userId);
+  const unread = supabase.from("notifications").select("*", { count: "exact", head: true }).eq("user_id", userId).eq("is_read", false);
   const [{ data: notifications }, { count }] = await Promise.all([
-    supabase
-      .from("notifications")
-      .select("*")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(30),
-    supabase
-      .from("notifications")
-      .select("*", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("is_read", false),
+    (role === "salon" ? list.or(salonNoticeFilter) : list).order("created_at", { ascending: false }).limit(30),
+    role === "salon" ? unread.or(salonNoticeFilter) : unread,
   ]);
   return { notifications: notifications ?? [], unreadCount: count ?? 0 };
 }
@@ -54,11 +51,13 @@ export async function getUnreadNotificationRefs(
 export async function getUnreadNotificationCount(
   supabase: SupabaseClient<Database>,
   userId: string,
+  role?: "stylist" | "salon",
 ): Promise<number | null> {
-  const { count, error } = await supabase
+  const query = supabase
     .from("notifications")
     .select("*", { count: "exact", head: true })
     .eq("user_id", userId)
     .eq("is_read", false);
+  const { count, error } = await (role === "salon" ? query.or(salonNoticeFilter) : query);
   return error ? null : (count ?? 0);
 }

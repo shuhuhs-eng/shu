@@ -69,7 +69,7 @@ export default async function Home() {
   }
   const adminCheckFailed = view === "check_failed";
   // 美容師・サロンのログイン中だけ、ヘッダーの通知ベルに出す未読件数（マイページと同じ数え方）。
-  const unreadNotifications = user && (view === "stylist" || view === "salon") ? await getUnreadNotificationCount(supabase, user.id) : null;
+  const unreadNotifications = user && (view === "stylist" || view === "salon") ? await getUnreadNotificationCount(supabase, user.id, view) : null;
   const showStylistCard = view === "guest" || view === "stylist";
   const showSalonEntry = view === "guest" || view === "salon";
 

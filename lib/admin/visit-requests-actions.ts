@@ -156,3 +156,29 @@ export async function notifyVisitSchedule(input: z.infer<typeof notifySchema>): 
   done(p.data.visitRequestId);
   return { success: true };
 }
+
+const scheduleSchema = z.object({
+  visitRequestId: uuid, expectedUpdatedAt: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), time: z.string().regex(/^\d{2}:\d{2}$/),
+  ridStylist: uuid, ridSalon: uuid,
+});
+
+export async function confirmVisitSchedule(input: z.infer<typeof scheduleSchema>): Promise<Result> {
+  const p = scheduleSchema.safeParse(input);
+  if (!p.success) return { success: false, error: "確定する日付と時刻を入力してください。" };
+  const { error } = await (await rpcOf()).rpc("admin_confirm_visit_schedule", {
+    p_id: p.data.visitRequestId,
+    p_expected_updated_at: p.data.expectedUpdatedAt,
+    p_date: p.data.date, p_time: p.data.time,
+    p_rid_stylist: p.data.ridStylist, p_rid_salon: p.data.ridSalon,
+  });
+  if (error) {
+    if (error.message.includes("schedule must be in the future")) return { success: false, error: "将来の日付と時刻を指定してください。" };
+    if (error.message.includes("schedule already notified") || error.message.includes("stale visit request")) {
+      return { success: false, error: "受付の状態が変わりました。画面を開き直して確認してください。" };
+    }
+    return { success: false, error: visitErrorMessage(error.message) };
+  }
+  done(p.data.visitRequestId);
+  return { success: true };
+}

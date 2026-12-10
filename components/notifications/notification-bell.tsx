@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Bell } from "lucide-react";
 import { markAllNotificationsRead, markNotificationRead } from "@/lib/notifications/actions";
@@ -48,10 +48,11 @@ function safeLinkPath(path: string | null): string | null {
 // 新しい画面は作っていない（stylist側の届いた給与条件＝/stylist/offers、届いたスカウト＝/stylist/scouts、
 // salon側の興味表明/給与オファーはどちらも同じ「興味を送ってくれた美容師」
 // セクション内に表示されるため両方とも#interestsへ遷移する）。
-function targetHref(notification: NotificationRow, role: "stylist" | "salon"): string {
+function targetHref(notification: NotificationRow, role: "stylist" | "salon" | "admin"): string {
   // link_pathがあればそこへ（採用進捗の通知など）。無ければ従来のtype別遷移。
   const linkPath = safeLinkPath(notification.link_path);
   if (linkPath) return linkPath;
+  if (role === "admin") return "/admin/messages";
   switch (notification.type) {
     case "hiring_interview_scheduled":
     case "hiring_interview_rescheduled":
@@ -94,7 +95,7 @@ export function NotificationBell({
 }: {
   notifications: NotificationRow[];
   unreadCount: number;
-  role: "stylist" | "salon";
+  role: "stylist" | "salon" | "admin";
 }) {
   // トップ画面の通知ベルから来たとき（?notifications=open）は、この通知一覧を開いた状態にする（表示する一覧・未読件数・既読処理は従来と同じ）。
   const openedFromHome = useSearchParams().get("notifications") === "open";
@@ -102,6 +103,15 @@ export function NotificationBell({
   const [items, setItems] = useState(notifications);
   const [unread, setUnread] = useState(unreadCount);
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
+
+  useEffect(() => {
+    if (role !== "admin") return;
+    const refresh = () => { if (document.visibilityState === "visible") router.refresh(); };
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener("focus", refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, [role, router]);
 
   // 目印（?notifications=open）はURLから消す（再読み込みで開き直さない）。
   useEffect(() => {
@@ -175,7 +185,7 @@ export function NotificationBell({
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[11.5px] font-bold text-ink">{notification.title}</p>
+                  <p className="text-[11.5px] font-bold text-ink">{notification.type === "message_received" && role !== "admin" ? "ビューティーリーチエージェントから連絡が届いています" : notification.title}</p>
                   {!notification.is_read && <span className="h-2 w-2 shrink-0 rounded-full bg-[#C24545]" />}
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-charcoal">{notification.message}</p>
