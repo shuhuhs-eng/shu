@@ -2,6 +2,7 @@ import { formatAgeLabel } from "@/lib/profile/birth-date";
 import type { StylistPublicViewData } from "@/components/profile/stylist-public-view";
 import type { PublicStylistForScout } from "@/lib/scouts/types";
 import type { EmploymentType, JobChangeIntent } from "@/types/database";
+import { MATCH_AXIS_LABELS, type StylistSalonMatchAxisScores } from "@/lib/matching/types";
 
 /** get_public_stylists_for_scout の1行 → 公開プロフィール表示（StylistPublicView）の入力。店舗画面・店舗共通一覧で同じ見え方にする。 */
 export function toStylistPublicViewData(stylist: PublicStylistForScout, avatarUrl: string | null): StylistPublicViewData {
@@ -56,4 +57,18 @@ export function inboxProfileToViewData(raw: unknown): StylistPublicViewData | nu
     valuePriorities: Array.isArray(r.valuePriorities) ? r.valuePriorities.filter((s): s is string => typeof s === "string") : null,
     ageLabel: str(r.ageLabel),
   };
+}
+
+/**
+ * inbox_get_visit_stylist_profile（0140）の match → 相性の表示。DBが受信者本人の権限で計算した結果だけを使う
+ * （美容師・店舗のIDは受け取らない）。8軸がそろった数値でなければ null（「算出されていません」と表示する）。
+ */
+export function inboxProfileMatch(raw: unknown): { overall_score: number; axis_scores: StylistSalonMatchAxisScores } | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const m = raw as Record<string, unknown>;
+  const axes = m.axis_scores;
+  if (m.available !== true || typeof m.overall_score !== "number" || !axes || typeof axes !== "object") return null;
+  const a = axes as Record<string, unknown>;
+  if (!(Object.keys(MATCH_AXIS_LABELS) as string[]).every((k) => typeof a[k] === "number")) return null;
+  return { overall_score: m.overall_score, axis_scores: a as unknown as StylistSalonMatchAxisScores };
 }

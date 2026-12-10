@@ -10,11 +10,9 @@ import { BackToMypage } from "@/components/messages/back-to-mypage";
 import { ThreadMessages } from "@/components/messages/thread-view";
 import { VisitSlotPicker } from "@/components/messages/visit-slot-picker";
 import { StylistPublicView } from "@/components/profile/stylist-public-view";
-import { calculateStoreStylistMatch } from "@/lib/matching/actions";
 import { SCOUT_RESPONSE_LABELS } from "@/lib/scouts/options";
 import { MATCH_AXIS_LABELS } from "@/lib/matching/types";
-import { signPublicStylistAvatars } from "@/lib/scouts/public-stylists";
-import { inboxProfileToViewData } from "@/lib/scouts/public-view-data";
+import { inboxProfileMatch, inboxProfileToViewData } from "@/lib/scouts/public-view-data";
 
 /** 運営からの連絡の詳細と返信。運営内部メモ・記録は、DBが返さないためここには出ない。権限がない・存在しない・内部のみの連絡は同じ「見つかりません」。 */
 export default async function MessageThreadPage({ params }: { params: Promise<{ threadId: string }> }) {
@@ -35,12 +33,8 @@ export default async function MessageThreadPage({ params }: { params: Promise<{ 
   ]);
   const profile = profileRes.ok ? profileRes.data : null;
   const stylistProfile = inboxProfileToViewData(profile);
-  const match = profile && typeof profile.storeId === "string" && typeof profile.stylistId === "string"
-    ? await calculateStoreStylistMatch(profile.storeId, profile.stylistId) : null;
-  if (stylistProfile && profile && typeof profile.stylistId === "string" && typeof profile.avatarPath === "string") {
-    const urls = await signPublicStylistAvatars(supabase, [{ stylist_user_id: profile.stylistId, avatar_path: profile.avatarPath }]);
-    stylistProfile.avatarUrl = urls.get(profile.stylistId) ?? null;
-  }
+  // 相性はDBが受信者本人の権限で計算した結果だけを使う。美容師・店舗のID、画像の保存パス（IDを含む）はサロンに渡さないため、写真は表示しない。
+  const match = inboxProfileMatch(profile?.match);
   return (
     <main className="mx-auto max-w-[720px] px-5 py-10">
       <div className="flex flex-wrap items-center gap-x-5">
@@ -55,9 +49,9 @@ export default async function MessageThreadPage({ params }: { params: Promise<{ 
           <p className="mt-1 text-[11.5px] leading-relaxed text-sub">美容師への連絡は運営が取り次ぎます。ご不明な点は、この連絡に返信してください。</p>
           <div className="mt-3 flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1"><StylistPublicView data={stylistProfile} /></div>
-            {match?.available && <p className="shrink-0 rounded-full bg-[#EAF3EC] px-3 py-1.5 font-bold text-[#2E8B7F]">相性 {match.overall_score}%</p>}
+            {match && <p className="shrink-0 rounded-full bg-[#EAF3EC] px-3 py-1.5 font-bold text-[#2E8B7F]">相性 {match.overall_score}%</p>}
           </div>
-          {match?.available ? (
+          {match ? (
             <details className="mt-4 border-t border-line pt-3">
               <summary className="cursor-pointer text-[13px] font-semibold underline">8つの軸で見る</summary>
               <ul className="mt-3 space-y-2">
