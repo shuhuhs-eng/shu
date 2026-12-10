@@ -226,7 +226,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
   join public.salon_stores st on st.id = r.store_id
   join public.salon_organizations org on org.id = st.organization_id
   left join public.stylist_profiles sp on sp.user_id = r.stylist_user_id
-  left join public.profiles pr on pr.id = r.stylist_user_id
+  left join public.stylist_private pr on pr.user_id = r.stylist_user_id
   where r.id = p_id and public.is_admin_operator();
 $$;
 revoke all on function public.admin_get_visit_participants(uuid) from public, anon;
