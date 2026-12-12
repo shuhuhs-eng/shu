@@ -3,6 +3,8 @@ export type AuthActionState = {
   error?: string;
   fieldErrors?: Record<string, string[]>;
   success?: string;
+  /** ログインで「メールアドレスまたはパスワードが違う」と判定されたときだけ true。フォームはパスワード欄だけを空にする。 */
+  credentialsRejected?: boolean;
 };
 
 export const initialAuthActionState: AuthActionState = {};

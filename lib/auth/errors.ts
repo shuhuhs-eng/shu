@@ -26,7 +26,16 @@ export function mapAuthError(message: string): string {
   return hit ? hit[1] : GENERIC_MESSAGE;
 }
 
-type AuthErrorLike = { message: string; code?: string; status?: number; name?: string };
+export type AuthErrorLike = { message: string; code?: string; status?: number; name?: string };
+
+/**
+ * 「メールアドレスまたはパスワードが違う」と判定されたエラーか（codeを優先し、codeが無い応答だけ文言で判定する）。
+ * ログインのメール単位の制限を消費するか、パスワード欄を空にするかの判断に使う。
+ */
+export function isInvalidCredentialsError(error: AuthErrorLike): boolean {
+  if (error.code) return error.code === "invalid_credentials";
+  return /invalid login credentials/i.test(error.message ?? "");
+}
 
 const CODE_MAP: Record<string, string> = {
   captcha_failed: "ロボットでないことの確認に失敗しました。ページを再読み込みして、もう一度お試しください。",

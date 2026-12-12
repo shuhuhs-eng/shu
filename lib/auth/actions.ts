@@ -10,7 +10,8 @@ import { checkSharedRateLimit } from "@/lib/rate-limit/shared-rate-limiter";
 import { CAPTCHA_REQUIRED_MESSAGE, requireCaptchaToken } from "@/lib/security/bot-protection";
 import { safeInternalPath } from "@/lib/auth/safe-path";
 import { checkSignupRateLimit, signupRateLimitMessage } from "@/lib/auth/signup-rate-limit";
-import { describeAuthError } from "@/lib/auth/errors";
+import { describeAuthError, isInvalidCredentialsError } from "@/lib/auth/errors";
+import { checkLoginRateLimit, loginRateLimitMessage, loginSlotOutcome } from "@/lib/auth/login-rate-limit";
 import { getAdminStatus } from "@/lib/admin/is-admin";
 import { getOperatorState } from "@/lib/admin/operator";
 import { isStaffState } from "@/lib/admin/operator-state";
@@ -226,24 +227,26 @@ async function authenticateWithPassword(formData: FormData): Promise<SignInBase>
   const captcha = requireCaptchaToken(formData);
   if (!captcha.ok) return { ok: false, state: { error: CAPTCHA_REQUIRED_MESSAGE } };
 
-  // パスワード総当たりの抑止（IP単位 10分30回 + メール単位 10分10回）。共有（DBベース）のレート制限。
-  // 共有NAT（サロンの店内回線）を考慮してIP単位は緩めに設定。
+  // パスワード総当たりの抑止（設定は lib/rate-limit/config.ts の LOGIN_RATE_LIMITS）。IP単位はすべての試行を数える。
+  // メール単位は「メール・パスワードが違う」と判定された試行だけを数える（照合前に数えると、第三者が偽トークン付きの
+  // 送信だけで特定のアカウントを締め出せるため）。
   const ip = getClientIpFromHeaders(await headers());
-  const loginLimit = await checkSharedRateLimit(`login:ip:${ip}`, 30, 10 * 60 * 1000);
-  const loginEmailLimit = await checkSharedRateLimit(`login:email:${email.toLowerCase()}`, 10, 10 * 60 * 1000);
-  if (!loginLimit.allowed || !loginEmailLimit.allowed) {
-    return { ok: false, state: { error: "ログイン試行が多すぎます。しばらく待ってからお試しください。" } };
+  const loginLimit = await checkLoginRateLimit({ ip, email });
+  if (!loginLimit.allowed) {
+    return { ok: false, state: { error: loginRateLimitMessage(loginLimit) } };
   }
 
   const supabase = await createClient();
 
+  // signInWithPassword が例外で終わった場合（通信切断など）は結果が分からないため、予約はそのまま残す（期限で枠から外れる）。
   const { error } = await supabase.auth.signInWithPassword({
     email,
     password,
     options: { captchaToken: captcha.captchaToken },
   });
+  await loginLimit.settle(loginSlotOutcome(error));
   if (error) {
-    return { ok: false, state: { error: describeAuthError("login", error) } };
+    return { ok: false, state: { error: describeAuthError("login", error), credentialsRejected: isInvalidCredentialsError(error) } };
   }
 
   // ★既存アカウントへのログインでは、未ログイン時に出したゲスト診断を保存しない（取り込まない）。

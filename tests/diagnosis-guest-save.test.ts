@@ -297,6 +297,11 @@ const mocks: Record<string, unknown> = {
     checkSignupRateLimit: async () => ({ allowed: true, settle: async () => undefined }),
     signupRateLimitMessage: () => "",
   },
+  "@/lib/auth/login-rate-limit": {
+    checkLoginRateLimit: async () => ({ allowed: true, settle: async () => undefined }),
+    loginRateLimitMessage: () => "",
+    loginSlotOutcome: () => "release",
+  },
   "@/lib/security/bot-protection": {
     requireCaptchaToken: () => ({ ok: true, captchaToken: undefined }),
     CAPTCHA_REQUIRED_MESSAGE: "captcha",
