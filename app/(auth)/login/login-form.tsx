@@ -2,7 +2,6 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { adminSignInAction, signInAction } from "@/lib/auth/actions";
 import { initialAuthActionState } from "@/lib/auth/types";
 import { SubmitButton } from "@/components/auth/submit-button";
@@ -22,6 +21,10 @@ type Props = {
    * mode の有無に関わらず完全に同一のものを使う（複製しない）。
    */
   mode?: "stylist" | "salon" | "admin";
+  /** ログイン後に戻る先（URLの ?next=。サーバー側で safeInternalPath により検証する）。 */
+  next?: string;
+  /** パスワード再設定の直後（?reset=success）。 */
+  resetSuccess?: boolean;
 };
 
 const COPY = {
@@ -49,14 +52,11 @@ const COPY = {
     signupHref: null,
     signupLabel: null,
     crossLinkHref: "/",
-    crossLinkLabel: "HOME",
+    crossLinkLabel: "トップページへ戻る",
   },
 } as const;
 
-export function LoginForm({ mode }: Props) {
-  const searchParams = useSearchParams();
-  const next = searchParams.get("next") ?? "";
-  const resetSuccess = searchParams.get("reset") === "success";
+export function LoginForm({ mode, next = "", resetSuccess = false }: Props) {
   const [state, formAction] = useActionState(mode === "admin" ? adminSignInAction : signInAction, initialAuthActionState);
 
   // ★ログイン失敗時に入力内容が全消去される問題の修正。

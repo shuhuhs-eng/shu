@@ -44,7 +44,7 @@ export function TextareaField({
         defaultValue={defaultValue}
         onChange={onChange ? (e: { target: { value: string } }) => onChange(e.target.value) : undefined}
         aria-invalid={errors && errors.length > 0 ? true : undefined}
-        className="w-full resize-y rounded-xl border border-line bg-surface px-4 py-3 text-[15px] text-ink outline-none focus:border-ink"
+        className="w-full resize-y rounded-xl border border-sub bg-surface px-4 py-3 text-[15px] text-ink outline-none focus:border-ink focus:ring-1 focus:ring-ink"
       />
       <FieldError messages={errors} />
     </div>

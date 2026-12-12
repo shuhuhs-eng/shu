@@ -62,7 +62,7 @@ export function TextField({
           placeholder={placeholder}
           aria-invalid={errors && errors.length > 0 ? true : undefined}
           aria-describedby={errors && errors.length > 0 ? `${id}-error` : undefined}
-          className={`w-full rounded-xl border border-line bg-surface px-4 py-3 text-[15px] text-ink outline-none focus:border-ink${endAdornment ? " pr-12" : ""}`}
+          className={`w-full rounded-xl border border-sub bg-surface px-4 py-3 text-[15px] text-ink outline-none focus:border-ink focus:ring-1 focus:ring-ink${endAdornment ? " pr-12" : ""}`}
         />
         {endAdornment}
       </div>
