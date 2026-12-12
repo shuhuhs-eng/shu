@@ -156,9 +156,6 @@ export default async function AdminDashboardPage() {
           <Link href="/admin/success-fees" className="flex items-center justify-between rounded-2xl border border-line bg-surface p-5">
             <span className="font-serif text-[15px] font-bold text-ink">成功報酬の管理</span><span className="text-[12px] text-sub">金額確定・請求・入金 ›</span>
           </Link>
-          <Link href="/admin/evidence" className="flex items-center justify-between rounded-2xl border border-line bg-surface p-5">
-            <span className="font-serif text-[15px] font-bold text-ink">実績資料の確認</span><span className="text-[12px] text-sub">提出資料の審査 ›</span>
-          </Link>
         </div>
       </details>
     </main>

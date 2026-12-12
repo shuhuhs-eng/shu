@@ -36,13 +36,12 @@ export default async function AdminStylistDetailPage({ params }: { params: Promi
               {row("転職意向", d.job_change_intent ?? "未設定")}
               {row("登録日", fmt(d.created_at))}
             </dl>
-            <h2 className="mt-6 font-serif text-lg font-bold text-ink">診断・資料</h2>
+            <h2 className="mt-6 font-serif text-lg font-bold text-ink">診断</h2>
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-2xl border border-line bg-surface p-4 text-[12.5px]">
               {row("診断タイプ", d.diagnosis ? `${d.diagnosis.type_name}（${fmt(d.diagnosis.diagnosed_at)}）` : "未診断")}
               {row("希望条件の回答", d.preference_status ?? "未回答")}
-              {row("実績資料", Object.keys(d.evidence).length ? Object.entries(d.evidence).map(([k, n]) => `${k}: ${n}`).join("、") : "なし")}
             </dl>
-            <p className="mt-2 text-[11.5px] text-sub">診断の回答・結果は、この画面では編集できません。実績資料の確認は <Link href="/admin/evidence" className="underline">実績資料</Link> から。</p>
+            <p className="mt-2 text-[11.5px] text-sub">診断の回答・結果は、この画面では編集できません。</p>
             <h2 className="mt-6 font-serif text-lg font-bold text-ink">採用の進行</h2>
             <ul className="mt-2 space-y-2">
               {d.hiring_processes.length === 0 ? <li className="rounded-2xl border border-line bg-surface p-4 text-[12.5px] text-sub">ありません。</li> : d.hiring_processes.map((h) => (

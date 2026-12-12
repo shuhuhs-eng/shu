@@ -84,7 +84,7 @@ test("[入口] 通知の既読化: 巨大・不正な配列は保存処理へ進
 
 test("[入口] 希望条件の保存: 巨大な secondaryGoals は保存処理へ進まない", async () => {
   calls.length = 0; created = 0;
-  const base = { primaryGoal: "x", careerStage: "growing_stylist", wantsPerformanceOffer: false, evidencePeriodMonths: null, avgMonthlyTechnicalSales: null, avgMonthlyRetailSales: null, avgMonthlyClients: null, avgMonthlyNamedClients: null, averageTicket: null, repeatRate: null, monthlyWorkingDays: null, averageDailyHours: null, selfAcquiredClients: null, expectedTransferClients: null, assistantUsage: null };
+  const base = { primaryGoal: "x", careerStage: "growing_stylist" as const };
   const t0 = Date.now(); const r = await saveStylistMatchProfile({ ...base, secondaryGoals: Array.from({ length: BIG }, () => "nope") });
   assert.equal(r.success, false); assert.ok(Date.now() - t0 < 300); assert.equal(created, 0); assert.deepEqual(calls, []);
 });

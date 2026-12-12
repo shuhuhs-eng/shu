@@ -104,7 +104,7 @@ test("運営: 通報の一覧に本文を出さず、本文は『会話を読む
   assert.match(src("lib/admin/staff-menu.ts"), /\/admin\/conversation-reports/);
 });
 
-test("運営マニュアル: 直接メッセージの停止・通報・オファー補足の確認を記載", () => {
+test("運営マニュアル: 直接メッセージの停止・通報の確認を記載", () => {
   const m = src("lib/admin/manual-content.ts");
-  for (const k of ["直接メッセージは停止しました", "削除せず、閲覧のみ", "通報のない会話は読めません", "監査に記録", "/admin/conversation-reports", "オファーの補足メッセージの確認", "/admin/offer-messages"]) assert.ok(m.includes(k), k);
+  for (const k of ["直接メッセージは停止しました", "削除せず、閲覧のみ", "通報のない会話は読めません", "監査に記録", "/admin/conversation-reports"]) assert.ok(m.includes(k), k);
 });

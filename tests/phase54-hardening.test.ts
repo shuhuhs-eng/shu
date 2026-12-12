@@ -247,9 +247,11 @@ test("I: アプリ（app/lib/components）から旧RPCを呼ばない。新UIは
     const re = new RegExp(`rpc\\(\\s*"${rpc}"`);
     assert.deepEqual(src.filter((x) => re.test(x.s)).map((x) => x.f), [], `${rpc} がアプリから呼ばれている`);
   }
-  for (const rpc of ["send_scout_v2", "create_salary_offer_v2", "set_store_interest"]) {
+  for (const rpc of ["send_scout_v2", "set_store_interest"]) {
     assert.ok(src.some((x) => new RegExp(`rpc\\(\\s*"${rpc}"`).test(x.s)), `${rpc} の呼び出し元が無い`);
   }
+  // 給与オファー（店舗版を含む）は廃止した。アプリからは呼ばない。
+  assert.deepEqual(src.filter((x) => /rpc\(\s*"create_salary_offer_v2"/.test(x.s)).map((x) => x.f), []);
   // 旧Server Actionのexportが残っていない
   assert.ok(!src.some((x) => /export async function (sendScout|createSalaryOffer|setSalonInterestAction)\b/.test(x.s)));
 });

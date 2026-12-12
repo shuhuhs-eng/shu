@@ -19,7 +19,7 @@ export const CAREER_GOAL_LABELS = Object.fromEntries(
 ) as Record<CareerGoalCode, string>;
 
 export const CAREER_STAGES = [
-  { code: "results_stylist", label: "売上・顧客実績があるスタイリスト", note: "実績を登録し、サロンからの実績オファーにつなげます" },
+  { code: "results_stylist", label: "売上・顧客実績があるスタイリスト", note: "これまでの実績を活かせる環境との相性を重視します" },
   { code: "growing_stylist", label: "これから売上を伸ばしたいスタイリスト", note: "希望する成長環境との相性を重視します" },
   { code: "assistant_newcomer", label: "アシスタント・新卒", note: "教育とデビュー環境との相性を重視します" },
 ] as const;

@@ -7,33 +7,12 @@ import { capArrayInput } from "@/lib/validation/bounded-array";
 import type { Database } from "@/types/database";
 
 const goalCodes = CAREER_GOALS.map((goal) => goal.code) as [string, ...string[]];
-const optionalInt = z.number().int().nonnegative().nullable();
 const inputSchema = z.object({
   primaryGoal: z.enum(goalCodes),
   secondaryGoals: capArrayInput(2, z.array(z.enum(goalCodes)).max(2)),
   careerStage: z.enum(["results_stylist", "growing_stylist", "assistant_newcomer"]),
-  wantsPerformanceOffer: z.boolean(),
-  evidencePeriodMonths: z.union([z.literal(3), z.literal(6), z.literal(12)]).nullable(),
-  avgMonthlyTechnicalSales: optionalInt,
-  avgMonthlyRetailSales: optionalInt,
-  avgMonthlyClients: optionalInt,
-  avgMonthlyNamedClients: optionalInt,
-  averageTicket: optionalInt,
-  repeatRate: z.number().int().min(0).max(100).nullable(),
-  monthlyWorkingDays: z.number().int().min(1).max(31).nullable(),
-  averageDailyHours: z.number().min(1).max(24).nullable(),
-  selfAcquiredClients: optionalInt,
-  expectedTransferClients: optionalInt,
-  assistantUsage: z.enum(["none", "shared", "dedicated"]).nullable(),
 }).refine((data) => !data.secondaryGoals.includes(data.primaryGoal), {
   message: "最優先とその他の希望が重複しています。",
-}).refine((data) => !data.wantsPerformanceOffer || data.careerStage === "results_stylist", {
-  message: "実績による給与相談はスタイリスト経験者のみ利用できます。",
-}).refine((data) => !data.wantsPerformanceOffer || (
-  data.evidencePeriodMonths != null && data.avgMonthlyTechnicalSales != null &&
-  data.avgMonthlyClients != null && data.monthlyWorkingDays != null
-), {
-  message: "実績期間・技術売上・客数・出勤日数を入力してください。",
 });
 
 type Input = z.infer<typeof inputSchema>;
@@ -49,19 +28,21 @@ export async function saveStylistMatchProfile(input: Input): Promise<SaveMatchPr
     p_primary_goal: v.primaryGoal,
     p_secondary_goals: v.secondaryGoals,
     p_career_stage: v.careerStage,
-    p_wants_performance_offer: v.wantsPerformanceOffer,
-    p_evidence_period_months: v.evidencePeriodMonths,
-    p_avg_monthly_technical_sales: v.avgMonthlyTechnicalSales,
-    p_avg_monthly_retail_sales: v.avgMonthlyRetailSales,
-    p_avg_monthly_clients: v.avgMonthlyClients,
-    p_avg_monthly_named_clients: v.avgMonthlyNamedClients,
-    p_average_ticket: v.averageTicket,
-    p_repeat_rate: v.repeatRate,
-    p_monthly_working_days: v.monthlyWorkingDays,
-    p_average_daily_hours: v.averageDailyHours,
-    p_self_acquired_clients: v.selfAcquiredClients,
-    p_expected_transfer_clients: v.expectedTransferClients,
-    p_assistant_usage: v.assistantUsage,
+    // ★実績に基づく給与オファー（実績の入力・資料確認）は廃止した。以下はDBの関数（save_stylist_match_profile_v2）が
+    // まだ受け取る引数のため、常に「希望しない・未入力」を送る。DB側の整理（docs/0142-remove-salary-offers）で引数ごと消す。
+    p_wants_performance_offer: false,
+    p_evidence_period_months: null,
+    p_avg_monthly_technical_sales: null,
+    p_avg_monthly_retail_sales: null,
+    p_avg_monthly_clients: null,
+    p_avg_monthly_named_clients: null,
+    p_average_ticket: null,
+    p_repeat_rate: null,
+    p_monthly_working_days: null,
+    p_average_daily_hours: null,
+    p_self_acquired_clients: null,
+    p_expected_transfer_clients: null,
+    p_assistant_usage: null,
   });
   if (error || !data) {
     console.error("[saveStylistMatchProfile] RPC failed", { message: error?.message, code: error?.code });

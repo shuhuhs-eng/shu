@@ -14,7 +14,6 @@ const ITEMS = [
   { href: "/admin/interviews", label: "面接・進捗" },
   { href: "/admin/visit-requests", label: "見学・体験入店・面接" },
   { href: "/admin/party-reports", label: "実施確認（回答の照合）" },
-  { href: "/admin/offer-messages", label: "オファーの補足確認" },
   { href: "/admin/interests", label: "直接希望" },
   { href: "/admin/email-outbox", label: "通知メール" },
   { href: "/admin/culture-readiness", label: "診断の状況" },
@@ -25,7 +24,6 @@ const ITEMS = [
   { href: "/admin/card-required", label: "カード登録必須化（責任者専用）" },
   { href: "/admin/issuer-settings", label: "請求書の発行事業者" },
   { href: "/admin/integrity", label: "整合性チェック" },
-  { href: "/admin/evidence", label: "実績資料" },
   { href: "/admin/legal", label: "規約・同意" },
   { href: "/admin/staff-members", label: "スタッフ管理" },
 ] as const;

@@ -19,7 +19,6 @@ import { StylistPublicView } from "../components/profile/stylist-public-view";
 import { VisibilityField } from "../components/profile/visibility-field";
 import { initialVisibility } from "../lib/profile/get-initial-values";
 import { profileFieldsKey } from "../lib/profile/fields-key";
-import { isSalaryOfferPresentationPaused } from "../lib/salary-offers/pause";
 import { profileFormSchema } from "../lib/validation/profile";
 import { ageOn, validateBirthDate, todayJst, isMissingBirthDateColumn, readOwnBirthDate } from "../lib/profile/birth-date";
 import { readPublicExtendedStatus, isMissingFunction } from "../lib/profile/public-extended";
@@ -189,12 +188,6 @@ test("保存の入力: 希望年収・スカウト受信設定は不要。一部
   assert.ok(!issues.includes("desiredSalaryRange") && !issues.includes("scoutEnabled"), issues.join(","));
   const bad = profileFormSchema.safeParse({ ...ok, visibility: "LIMITED" });
   assert.equal(bad.success, false);
-});
-
-test("給与条件の提示の一時停止: 既定は停止中。環境変数 false で再開", () => {
-  assert.equal(isSalaryOfferPresentationPaused({}), true);
-  assert.equal(isSalaryOfferPresentationPaused({ SALARY_OFFER_PRESENTATION_PAUSED: "true" }), true);
-  assert.equal(isSalaryOfferPresentationPaused({ SALARY_OFFER_PRESENTATION_PAUSED: "false" }), false);
 });
 
 test("サロン向け表示（0070対応）: 画像・雇用形態・Instagram・大切にしたいこと・年齢。未登録は「未登録」と表示。個人情報は出さない", () => {

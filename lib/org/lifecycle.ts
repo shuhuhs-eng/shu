@@ -39,7 +39,7 @@ export function isLifecycle(v: unknown): v is Lifecycle {
 /** 削除を妨げる／一緒に消える データの表示名（表名 → 日本語）。未知の表は表名のまま。 */
 const LABELS: Record<string, string> = {
   manual_invoices: "請求書（手動請求）", manual_invoice_documents: "請求書PDF", admin_invoices: "請求書", admin_invoice_lines: "請求書の明細", invoice_documents: "請求書PDF", subscription_invoice_documents: "月額の請求書PDF", subscription_invoice_payments: "月額の入金",
-  stripe_checkout_records: "決済（Stripe）の記録", success_fee_payments: "採用料の入金", hiring_success_fees: "採用料", hire_agreements: "採用契約", visit_fee_charges: "見学・体験入店料", store_hiring_processes: "採用の進捗", salary_offers: "給与オファー",
+  stripe_checkout_records: "決済（Stripe）の記録", success_fee_payments: "採用料の入金", hiring_success_fees: "採用料", hire_agreements: "採用契約", visit_fee_charges: "見学・体験入店料", store_hiring_processes: "採用の進捗",
   scouts: "送信したスカウト", scout_ledger_entries: "スカウト残高の履歴", scout_credit_purchases: "スカウトの購入履歴", scout_send_requests: "スカウト送信の記録", organization_billing_profiles: "請求先情報", organization_billing_profile_events: "請求先情報の変更履歴",
   organization_contract_settings: "契約設定", organization_contract_events: "契約設定の履歴", organization_billing_regime: "請求方式の設定", organization_payment_accounts: "決済アカウント", organization_subscriptions: "月額プラン", billing_name_syncs: "請求先名の連動記録",
   admin_threads: "運営とのやり取り", admin_quotes: "見積", admin_unresolved_billing_cases: "未解決の請求案件", stripe_integrity_issues: "決済の要確認事項", admin_visit_requests: "見学・体験入店の依頼", admin_visit_cases: "見学・体験入店の案件", admin_visit_occurrences: "見学・体験入店の実施", stylist_salon_interests: "美容師からの関心", age_disclosure_requests: "年齢開示依頼",

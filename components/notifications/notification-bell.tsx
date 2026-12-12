@@ -12,13 +12,6 @@ type NotificationRow = Database["public"]["Tables"]["notifications"]["Row"];
 const TYPE_LABELS: Record<string, string> = {
   scout_received: "スカウト",
   scout_responded: "スカウトへの反応",
-  salary_offer_received: "給与オファー",
-  salary_offer_revised: "給与オファー再提示",
-  salary_offer_accepted: "承諾",
-  salary_offer_revision_requested: "条件相談",
-  salary_offer_declined: "辞退",
-  evidence_verified: "実績確認",
-  evidence_rejected: "実績確認",
   interview_action_required: "次のアクション",
   stylist_interest_received: "意思表示",
   age_disclosure_requested: "年齢の開示依頼",
@@ -45,9 +38,8 @@ function safeLinkPath(path: string | null): string | null {
 }
 
 // 通知typeごとの遷移先。既存ページのセクションに#idを追加しているだけで、
-// 新しい画面は作っていない（stylist側の届いた給与条件＝/stylist/offers、届いたスカウト＝/stylist/scouts、
-// salon側の興味表明/給与オファーはどちらも同じ「興味を送ってくれた美容師」
-// セクション内に表示されるため両方とも#interestsへ遷移する）。
+// 新しい画面は作っていない（stylist側の届いたスカウト＝/stylist/scouts、
+// salon側の興味表明は「興味を送ってくれた美容師」セクション＝#interestsへ遷移する）。
 function targetHref(notification: NotificationRow, role: "stylist" | "salon" | "admin"): string {
   // link_pathがあればそこへ（採用進捗の通知など）。無ければ従来のtype別遷移。
   const linkPath = safeLinkPath(notification.link_path);
@@ -62,21 +54,12 @@ function targetHref(notification: NotificationRow, role: "stylist" | "salon" | "
       return "/stylist/applications";
     case "hiring_declined_by_stylist":
       return "/salon/company";
-    case "salary_offer_received":
-    case "salary_offer_revised":
-      return "/stylist/offers";
-    case "salary_offer_accepted":
-    case "salary_offer_revision_requested":
-    case "salary_offer_declined":
     case "stylist_interest_received":
       return "/salon/mypage#interests";
     case "age_disclosure_requested":
       return "/stylist/age-requests";
     case "age_disclosure_approved":
       return "/salon/mypage";
-    case "evidence_verified":
-    case "evidence_rejected":
-      return "/stylist/match-profile#evidence";
     case "conversation_message":
       return role === "stylist" ? "/stylist/conversations" : "/salon/conversations";
     case "scout_received":

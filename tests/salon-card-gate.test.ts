@@ -66,10 +66,9 @@ const orig = (Module as unknown as { _load: (...a: unknown[]) => unknown })._loa
   return orig.call(this, request, ...rest);
 };
 after(() => { (Module as unknown as { _load: unknown })._load = orig; });
-process.env.HIRE_BILLING_ENABLED = "1"; process.env.SALARY_OFFER_PRESENTATION_PAUSED = "false";   // 条件提示は別の一時停止スイッチ（既定で停止中）があるため、この試験では解除して確認する
+process.env.HIRE_BILLING_ENABLED = "1";
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { sendStoreScout } = require("../lib/scouts/actions");
-const { createStoreSalaryOffer } = require("../lib/salary-offers/actions");
 const { salonConfirmOffer } = require("../lib/billing/hire-actions");
 const { requestAgeDisclosure } = require("../lib/age-disclosure/actions");
 const { addHiringCandidateAction } = require("../lib/hiring/actions");
@@ -78,7 +77,6 @@ const { saveSalonProfileAction } = require("../lib/salon/actions");
 const U1 = "11111111-1111-4111-8111-111111111111", U2 = "22222222-2222-4222-8222-222222222222";
 const ACTIONS: { label: string; rpc: string; run: () => Promise<{ success: boolean; error?: string }> }[] = [
   { label: "スカウト送信 sendStoreScout", rpc: "send_scout_v2", run: () => sendStoreScout({ storeId: U1, stylistUserId: U2, message: "はじめまして", templateType: null }) },
-  { label: "条件提示 createStoreSalaryOffer", rpc: "create_salary_offer_v2", run: () => createStoreSalaryOffer({ storeId: U1, stylistUserId: U2, monthlyGuarantee: 300000, performanceAddition: 0, performanceCondition: null, guaranteeMonths: 6, message: null }) },
   { label: "入社内容の確定 salonConfirmOffer", rpc: "company_hire_confirm_offer", run: () => salonConfirmOffer({ agreementId: U1, expectedRevision: 1, startDate: "2027-03-10", feeRole: "stylist", totalAmount: 605000 }) },
   { label: "年齢開示の依頼 requestAgeDisclosure", rpc: "request_stylist_age_disclosure", run: () => requestAgeDisclosure({ storeId: U1, stylistUserId: U2 }) },
   { label: "候補者の追加 addHiringCandidateAction", rpc: "add_hiring_candidate", run: () => addHiringCandidateAction(U1, U2) },

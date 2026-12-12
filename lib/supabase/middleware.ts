@@ -23,7 +23,6 @@ const AUTH_REQUIRED_PREFIXES = [
   "/stylist/preference",
   "/stylist/salons",
   "/stylist/scouts",
-  "/stylist/offers",
   "/stylist/applications",
   "/stylist/account",
   "/salon/mypage",
@@ -60,7 +59,7 @@ const GUEST_ONLY_PATHS = [
  * 既にログインへリダイレクトされているため、ここに到達する時点で
  * 必ずログイン済みである。
  */
-const STYLIST_ONLY_PREFIXES = ["/stylist/mypage", "/stylist/profile", "/stylist/diagnosis", "/stylist/preference", "/stylist/salons", "/stylist/scouts", "/stylist/offers", "/stylist/applications", "/stylist/account"];
+const STYLIST_ONLY_PREFIXES = ["/stylist/mypage", "/stylist/profile", "/stylist/diagnosis", "/stylist/preference", "/stylist/salons", "/stylist/scouts", "/stylist/applications", "/stylist/account"];
 const SALON_ONLY_PREFIXES = ["/salon/mypage", "/salon/profile", "/salon/culture", "/diagnosis/salon", "/salon/company/hiring", "/salon/company/billing", "/salon/company/billing-profile", "/salon/company/contract", "/salon/company/analytics"];
 
 /**

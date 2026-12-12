@@ -23,8 +23,6 @@ export type StoreReceivedInterest = Functions["get_store_received_interests"]["R
 /** 店舗側: スカウト履歴の1行（get_store_scouts）。 */
 export type StoreScout = Functions["get_store_scouts"]["Returns"][number];
 
-/** 店舗側: 給与オファー履歴の1行（get_store_salary_offers）。 */
-export type StoreSalaryOffer = Functions["get_store_salary_offers"]["Returns"][number];
 
 /** 店舗側: 今月のスカウト残数（get_store_scout_quota）。 */
 export type StoreScoutQuota = Functions["get_store_scout_quota"]["Returns"];

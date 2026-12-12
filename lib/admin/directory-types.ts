@@ -25,7 +25,7 @@ export type StylistRow = {
 export type StylistDetail = StylistRow & {
   updated_at: string; current_position: string | null; specialties: string[]; employment_type: string | null; bio: string | null;
   diagnosis: { type_id: string; type_name: string; diagnosed_at: string } | null;
-  preference_status: string | null; evidence: Record<string, number>;
+  preference_status: string | null;
   hiring_processes: { id: string; store_id: string; store_name: string; organization_name: string; status: string; source: string; updated_at: string }[];
 };
 

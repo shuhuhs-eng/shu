@@ -26,8 +26,7 @@ type Props = {
  * ★Phase 3Bで店舗プロフィール・店舗カルチャーへの導線2つを追加した。
  * Phase 5で「美容師を探す」（/salon/stores/[storeId]/stylists、
  * send_scout_v2・calculate_store_stylist_match使用）への導線を追加した。
- * Phase 6で「話を聞きたい美容師」(interests)・「スカウト履歴」(scouts)・
- * 「オファー履歴」(offers)への導線と、今月のスカウト残数
+ * Phase 6で「話を聞きたい美容師」(interests)・「スカウト履歴」(scouts)への導線と、今月のスカウト残数
  * (get_store_scout_quota)を追加した。いずれもURLのparams.storeIdを正とし、
  * 0036の店舗単位RPCで取得する。
  */
@@ -134,13 +133,6 @@ export default async function StoreWorkspacePage({ params }: Props) {
           className="flex items-center justify-between rounded-2xl border border-line bg-surface p-5"
         >
           <span className="font-serif text-[15px] font-bold text-ink">スカウト履歴</span>
-          <span className="text-[12px] text-sub">見る ›</span>
-        </Link>
-        <Link
-          href={`/salon/stores/${storeId}/offers`}
-          className="flex items-center justify-between rounded-2xl border border-line bg-surface p-5"
-        >
-          <span className="font-serif text-[15px] font-bold text-ink">オファー履歴</span>
           <span className="text-[12px] text-sub">見る ›</span>
         </Link>
         <Link

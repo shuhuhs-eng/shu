@@ -1,9 +1,8 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { hasCompletedRole } from "@/lib/auth/user-roles";
-import { getStoreReceivedInterests, getStoreSalaryOffers } from "@/lib/store-activity/actions";
+import { getStoreReceivedInterests } from "@/lib/store-activity/actions";
 import { getStoreStylistAgeInfos } from "@/lib/age-disclosure/actions";
-import type { StoreSalaryOffer } from "@/lib/store-activity/types";
 import { StorePageShell } from "@/components/store-activity/store-page-shell";
 import { groupInterestsByStylist } from "@/lib/interests/kinds";
 import { StoreInterestCard } from "@/components/store-activity/store-interest-card";
@@ -25,7 +24,6 @@ type Props = {
  * ★データはget_store_received_interests(storeId)のみ（旧
  * get_received_salon_interests / salon_user_id単位は使わない）。同じ店舗に
  * アクセスできる別の担当者への意思表示も、店舗単位で見られる。
- * 給与オファーの履歴(最新の状態判定用)はget_store_salary_offers(storeId)。
  */
 export default async function StoreInterestsPage({ params }: Props) {
   const { storeId } = await params;
@@ -63,28 +61,18 @@ export default async function StoreInterestsPage({ params }: Props) {
   const { paused: recruitingPaused } = await getStoreRecruitingAccess(storeId);
   const canShowAddHiring = canManageHiring && hiringProcesses !== null;
 
-  const [interests, offers] = await Promise.all([
-    getStoreReceivedInterests(storeId),
-    getStoreSalaryOffers(storeId),
-  ]);
+  const interests = await getStoreReceivedInterests(storeId);
 
   // 年齢情報（実年齢表示・承認済みの店舗だけ実年齢。年代表示は年代のみ。取得できなければ年齢は出さない）
   const ageInfos = await getStoreStylistAgeInfos(storeId, (interests ?? []).map((i) => i.stylist_user_id));
 
-  // 美容師ごとの最新の給与オファー（get_store_salary_offersは新しい順）。
-  const latestOfferByStylist = new Map<string, StoreSalaryOffer>();
-  for (const offer of offers ?? []) {
-    if (!latestOfferByStylist.has(offer.stylist_user_id)) {
-      latestOfferByStylist.set(offer.stylist_user_id, offer);
-    }
-  }
 
   return (
     <StorePageShell
       storeId={storeId}
       storeName={store.store_name}
       eyebrow="見学・体験入店を希望してくれた美容師"
-      description="この店舗に「見学を希望する」「体験入店を希望する」を送ってくれた美容師です（同じ美容師は1枚にまとめて表示します）。プロフィールを確認して、条件を満たす方には給与条件を提示できます。"
+      description="この店舗に「見学を希望する」「体験入店を希望する」を送ってくれた美容師です（同じ美容師は1枚にまとめて表示します）。プロフィールを確認できます。"
     >
       {interests === null ? (
         <p className="mt-8 text-center text-[13px] text-sub">一覧を取得できませんでした。時間をおいて再度お試しください。</p>
@@ -101,7 +89,6 @@ export default async function StoreInterestsPage({ params }: Props) {
                 interest={interest}
                 kinds={kinds}
                 ageInfo={ageInfos[interest.stylist_user_id] ?? null}
-                latestOffer={latestOfferByStylist.get(interest.stylist_user_id) ?? null}
               />
               <AddCandidateButton
                 storeId={storeId}

@@ -37,7 +37,7 @@ test("リダイレクトの輪が無い: スタッフ状態ページは、その
   for (const [page, states] of Object.entries(STATE_PAGE_ACCEPTS)) for (const st of states) { assert.ok(!seen.has(st), `${st} が複数ページに重複 (${page})`); seen.add(st); }
 });
 test("スタッフのメニューは責任者専用の入口を含まない", () => {
-  const forbidden = ["/admin/companies", "/admin/contracts", "/admin/success-fees", "/admin/stripe", "/admin/issuer-settings", "/admin/integrity", "/admin/evidence", "/admin/legal", "/admin/salons", "/admin/stylists", "/admin/email-outbox", "/admin/messages/new", "/admin/staff/list"];
+  const forbidden = ["/admin/companies", "/admin/contracts", "/admin/success-fees", "/admin/stripe", "/admin/issuer-settings", "/admin/integrity", "/admin/legal", "/admin/salons", "/admin/stylists", "/admin/email-outbox", "/admin/messages/new", "/admin/staff/list"];
   for (const m of STAFF_MENU) assert.ok(!forbidden.some((f) => m.href === f || m.href.startsWith(f + "/")), m.href);
   assert.equal(new Set(STAFF_MENU.map((m) => m.href)).size, STAFF_MENU.length);
 });

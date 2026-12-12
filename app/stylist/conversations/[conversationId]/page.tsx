@@ -30,7 +30,6 @@ export default async function StylistConversationPage({ params }: { params: Prom
       <nav aria-label="関連" className="mt-3 flex flex-wrap gap-2 text-[11.5px]">
         <Link href="/stylist/scouts" className="rounded-full border border-line bg-surface px-3 py-1.5 font-semibold text-charcoal">届いたスカウト</Link>
         <Link href="/stylist/applications" className="rounded-full border border-line bg-surface px-3 py-1.5 font-semibold text-charcoal">採用の進捗</Link>
-        <Link href="/stylist/offers" className="rounded-full border border-line bg-surface px-3 py-1.5 font-semibold text-charcoal">給与条件</Link>
       </nav>
       <p className="mt-2 text-[10.5px] leading-relaxed text-sub">サロンには、あなたの公開用の表示名だけが表示されます。メッセージを送っても、非公開の個人情報が開示されることはありません。</p>
       <div className="mt-4">

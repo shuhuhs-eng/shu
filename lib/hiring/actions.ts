@@ -50,7 +50,6 @@ function revalidateStore(storeId: string, processId?: string) {
   if (processId) revalidatePath(`/salon/stores/${storeId}/candidates/${processId}`);
   revalidatePath(`/salon/stores/${storeId}/interests`);
   revalidatePath(`/salon/stores/${storeId}/scouts`);
-  revalidatePath(`/salon/stores/${storeId}/offers`);
 }
 
 // ---- 読み取り（失敗時はnull）-------------------------------------------------

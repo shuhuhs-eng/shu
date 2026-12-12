@@ -3,10 +3,9 @@ import type { Database } from "@/types/database";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 type ScoutRow = Database["public"]["Tables"]["scouts"]["Row"];
-type OfferRow = Database["public"]["Tables"]["salary_offers"]["Row"];
 
 /**
- * 美容師側「届いたスカウト／届いた給与条件」の読み込みと店舗単位のグルーピング
+ * 美容師側「届いたスカウト」の読み込みと店舗単位のグルーピング
  * （Phase 7）。
  *
  * ★本人宛のみ: stylist_user_id = 現在のユーザー で絞る（RLSでも本人宛しか
@@ -34,7 +33,6 @@ export type InboxSource = {
 };
 
 export type ScoutGroup = InboxSource & { latest: ScoutRow; history: ScoutRow[] };
-export type OfferGroup = InboxSource & { latest: OfferRow; history: OfferRow[] };
 
 type PublicStoreInfo = { name: string; area: string | null };
 
@@ -118,25 +116,6 @@ export async function loadStylistScoutGroups(supabase: Supabase, stylistUserId: 
     loadLegacySalonNames(supabase, legacyIds),
   ]);
   return groupRows(scouts, stores, legacyNames).map(({ source, rows }) => ({
-    ...source,
-    latest: rows[0],
-    history: rows.slice(1),
-  }));
-}
-
-export async function loadStylistOfferGroups(supabase: Supabase, stylistUserId: string): Promise<OfferGroup[]> {
-  const { data } = await supabase
-    .from("salary_offers")
-    .select("*")
-    .eq("stylist_user_id", stylistUserId)
-    .order("created_at", { ascending: false });
-  const offers = data ?? [];
-  const legacyIds = [...new Set(offers.filter((o) => !o.store_id).map((o) => o.salon_user_id))];
-  const [stores, legacyNames] = await Promise.all([
-    loadPublicStoreMap(supabase),
-    loadLegacySalonNames(supabase, legacyIds),
-  ]);
-  return groupRows(offers, stores, legacyNames).map(({ source, rows }) => ({
     ...source,
     latest: rows[0],
     history: rows.slice(1),

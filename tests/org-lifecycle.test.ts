@@ -42,7 +42,7 @@ test("画面: 責任者向けの会社詳細にフラグつきで追加・サロ
   assert.match(src("components/salon-company/suspension-banner.tsx"), /請求書の確認・お支払いへ/);
 });
 test("サロン側の各操作が、停止中のDBエラーを分かりやすい文言にする", () => {
-  for (const f of ["lib/salary-offers/actions.ts", "lib/hiring/actions.ts", "lib/stores/register.ts", "lib/scouts/actions.ts", "lib/age-disclosure/actions.ts", "lib/stripe/checkout.ts", "lib/names/names.ts"]) assert.match(src(f), /orgSuspendedMessage/, f);
+  for (const f of ["lib/hiring/actions.ts", "lib/stores/register.ts", "lib/scouts/actions.ts", "lib/age-disclosure/actions.ts", "lib/stripe/checkout.ts", "lib/names/names.ts"]) assert.match(src(f), /orgSuspendedMessage/, f);
 });
 test("0130のSQLはリポジトリに入れない", () => {
   assert.ok(!readdirSync(new URL("../supabase/migrations", import.meta.url)).some((n) => /^01(2[6-9]|[3-9])/.test(n)));

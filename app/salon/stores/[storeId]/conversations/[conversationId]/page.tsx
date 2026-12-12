@@ -34,7 +34,6 @@ export default async function StoreConversationPage({ params }: Props) {
       <nav aria-label="関連" className="mt-3 flex flex-wrap gap-2 text-[11.5px]">
         <Link href={`${base}/interests`} className="rounded-full border border-line bg-surface px-3 py-1.5 font-semibold text-charcoal">見学・体験の希望</Link>
         <Link href={`${base}/candidates`} className="rounded-full border border-line bg-surface px-3 py-1.5 font-semibold text-charcoal">採用進捗</Link>
-        <Link href={`${base}/offers`} className="rounded-full border border-line bg-surface px-3 py-1.5 font-semibold text-charcoal">給与オファー</Link>
       </nav>
       <p className="mt-2 text-[10.5px] leading-relaxed text-sub">表示されるのは、美容師が公開している表示名のみです。メッセージのやり取りは、非公開情報の開示にはなりません（氏名・年齢などは、従来どおりの開示条件に従います）。</p>
       <div className="mt-4">

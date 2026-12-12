@@ -99,9 +99,9 @@ test("新しい運営の取得処理は service role を使わず、書き込み
 });
 
 test("既存の運営ページ（companies・contracts・stripe 等）が残っている", () => {
-  for (const p of ["companies", "contracts", "success-fees", "stripe", "issuer-settings", "integrity", "evidence", "legal"]) assert.ok(statSync(`app/admin/${p}/page.tsx`).isFile() || p === "stripe", p);
+  for (const p of ["companies", "contracts", "success-fees", "stripe", "issuer-settings", "integrity", "legal"]) assert.ok(statSync(`app/admin/${p}/page.tsx`).isFile() || p === "stripe", p);
   const nav = readFileSync("components/admin/admin-nav.tsx", "utf8");
-  for (const h of ["/admin/companies", "/admin/contracts", "/admin/success-fees", "/admin/stripe", "/admin/integrity", "/admin/evidence", "/admin/legal", "/admin/salons", "/admin/stylists"]) assert.ok(nav.includes(h), h);
+  for (const h of ["/admin/companies", "/admin/contracts", "/admin/success-fees", "/admin/stripe", "/admin/integrity", "/admin/legal", "/admin/salons", "/admin/stylists"]) assert.ok(nav.includes(h), h);
 });
 
 test("美容師一覧: 登録状態は許可値だけRPCに渡り、会社未作成の登録者も同じ権限確認を通る", async () => {

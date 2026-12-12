@@ -108,8 +108,6 @@ export default async function StylistMyPage({ searchParams }: { searchParams?: P
     retakeLimit,
     scoutTotal,
     scoutUnread,
-    offerTotal,
-    offerPending,
     hiringProcesses,
     { notifications, unreadCount },
   ] = await Promise.all([
@@ -125,12 +123,10 @@ export default async function StylistMyPage({ searchParams }: { searchParams?: P
     supabase.from("stylist_match_profiles").select("status, primary_goal, secondary_goals, career_stage").eq("stylist_user_id", user.id).maybeSingle(),
     // 回数制限（0058）の状態。関数が無い（未適用）・失敗のときは「制限は有効でない」として扱い、制限の説明を出さない。
     getStylistRetakeLimit(supabase),
-    // ★届いたスカウト／オファーは専用画面（/stylist/scouts・/stylist/offers）へ移した。
+    // ★届いたスカウトは専用画面（/stylist/scouts）へ移した。
     // ここでは件数だけを本人宛(stylist_user_id=自分)の既存テーブルから数える。
     supabase.from("scouts").select("id", { count: "exact", head: true }).eq("stylist_user_id", user.id),
     supabase.from("scouts").select("id", { count: "exact", head: true }).eq("stylist_user_id", user.id).eq("read_status", "unread"),
-    supabase.from("salary_offers").select("id", { count: "exact", head: true }).eq("stylist_user_id", user.id),
-    supabase.from("salary_offers").select("id", { count: "exact", head: true }).eq("stylist_user_id", user.id).eq("status", "pending"),
     // 選考状況（Phase 8）。本人の進捗だけを返す get_my_hiring_processes から件数を数える。
     getMyHiringProcesses(),
     getNotificationsForBell(supabase, user.id),
@@ -209,8 +205,6 @@ export default async function StylistMyPage({ searchParams }: { searchParams?: P
   const hiringActiveCount = (hiringProcesses ?? []).filter((p) => !isClosedStatus(p.status)).length;
   const scoutTotalCount = scoutTotal.count ?? 0;
   const scoutUnreadCount = scoutUnread.count ?? 0;
-  const offerTotalCount = offerTotal.count ?? 0;
-  const offerPendingCount = offerPending.count ?? 0;
 
   const showNewStylistDesign = !!coreTypeCode && !!latest;
   const hasMatchProfileData = hasMatchProfile && !!matchProfile;
@@ -254,7 +248,7 @@ export default async function StylistMyPage({ searchParams }: { searchParams?: P
         運営からの連絡
       </Link>
 
-      {/* ★届いたスカウト／オファー。店舗単位の専用画面への導線と件数。 */}
+      {/* ★届いたスカウト。店舗単位の専用画面への導線と件数。 */}
       <div className="mt-4">
         <MessageEntry href="/stylist/conversations" unread={conversationUnread} description="サロンとのメッセージ（無料）" />
       </div>
@@ -276,24 +270,6 @@ export default async function StylistMyPage({ searchParams }: { searchParams?: P
           </span>
           {scoutUnreadCount > 0 && (
             <span className="rounded-full bg-[#C24545] px-2.5 py-1 text-[10px] font-bold text-white">新着</span>
-          )}
-        </Link>
-        <Link
-          href="/stylist/offers"
-          className="flex items-center justify-between rounded-2xl border border-line bg-surface p-5"
-        >
-          <span>
-            <span className="eyebrow block">届いたオファー</span>
-            <span className="mt-1 block text-[13px] text-charcoal">
-              {offerTotalCount === 0
-                ? "まだ届いていません"
-                : offerPendingCount > 0
-                  ? `回答待ちのオファー ${offerPendingCount}件（全${offerTotalCount}件）`
-                  : `全${offerTotalCount}件`}
-            </span>
-          </span>
-          {offerPendingCount > 0 && (
-            <span className="rounded-full bg-[#C24545] px-2.5 py-1 text-[10px] font-bold text-white">回答待ち</span>
           )}
         </Link>
         <Link

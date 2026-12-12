@@ -169,28 +169,16 @@ export default async function SalonMyPage({ searchParams }: { searchParams?: Pro
     logError("SalonMyPage", interestsError);
   }
   const interests: ReceivedInterest[] = receivedInterests ?? [];
-  const { data: salaryOffers } = await supabase.from("salary_offers").select("*").eq("salon_user_id", user.id).order("created_at", { ascending: false });
 
   const { notifications, unreadCount } = await getNotificationsForBell(supabase, user.id, "salon");
   const unreadRefs = await getUnreadNotificationRefs(supabase, user.id);
 
-  // ★カード単位バッジ(美容師ごと): その美容師のsalary_offers id群
-  // (related_entity_type='salary_offer')と、意思表示そのもの
-  // (related_entity_type='stylist_interest', related_entity_id=stylist_user_id)
-  // の両方を突き合わせる。DBスキーマ変更なしで集計できる。
+  // ★カード単位バッジ(美容師ごと): 意思表示そのもの
+  // (related_entity_type='stylist_interest', related_entity_id=stylist_user_id)の未読を数える。
   function unreadEntitiesForStylist(stylistUserId: string) {
-    const offerIds = (salaryOffers ?? [])
-      .filter((o) => o.stylist_user_id === stylistUserId)
-      .map((o) => o.id);
-    const entities = [
-      ...offerIds.map((id) => ({ type: "salary_offer", id })),
-      { type: "stylist_interest", id: stylistUserId },
-    ];
-    const offerIdSet = new Set(offerIds);
+    const entities = [{ type: "stylist_interest", id: stylistUserId }];
     const count = unreadRefs.filter(
-      (r) =>
-        (r.related_entity_type === "salary_offer" && r.related_entity_id && offerIdSet.has(r.related_entity_id)) ||
-        (r.related_entity_type === "stylist_interest" && r.related_entity_id === stylistUserId),
+      (r) => r.related_entity_type === "stylist_interest" && r.related_entity_id === stylistUserId,
     ).length;
     return { count, entities };
   }
@@ -408,68 +396,6 @@ export default async function SalonMyPage({ searchParams }: { searchParams?: Pro
                         ).join(" / ")}
                       </p>
                     )}
-
-                    {interest.match_profile.wants_performance_offer && (
-                      <>
-                      <div className="mt-4 flex flex-wrap items-center gap-2">
-                        <span className={`rounded-full px-3 py-1 text-[11px] font-bold ${
-                          interest.match_profile.verification_status === "verified"
-                            ? "bg-[#37755B]/15 text-[#285B45]"
-                            : interest.match_profile.verification_status === "needs_review" || interest.match_profile.verification_status === "rejected" || interest.match_profile.verification_status === "reverification_needed"
-                              ? "bg-[#C24545]/10 text-[#8A2E2E]"
-                              : "bg-surface2 text-sub"
-                        }`}>
-                          {{
-                            self_reported: "自己申告",
-                            submitted: "資料提出済み・確認中",
-                            needs_review: "数字の確認が必要",
-                            verified: "提出資料確認済み",
-                            reverification_needed: "実績変更のため再確認が必要",
-                            rejected: "資料再提出が必要",
-                          }[interest.match_profile.verification_status] ?? "自己申告"}
-                        </span>
-                        {interest.match_profile.evidence_document_count > 0 && <span className="text-[10.5px] text-sub">証明資料 {interest.match_profile.evidence_document_count}件</span>}
-                      </div>
-                      {interest.match_profile.consistency_issues.length > 0 && <p className="mt-2 rounded-lg bg-[#C24545]/10 px-3 py-2 text-[10.5px] leading-relaxed text-[#8A2E2E]">
-                        入力値に確認が必要な項目があります。資料確認前の条件確定は推奨しません。
-                      </p>}
-                      <div className="mt-3 grid grid-cols-2 gap-2">
-                        <div className="rounded-lg bg-surface2 p-3">
-                          <p className="text-[10px] text-sub">月平均技術売上</p>
-                          <p className="mt-1 text-[14px] font-bold text-ink">
-                            {interest.match_profile.avg_monthly_technical_sales != null
-                              ? `${interest.match_profile.avg_monthly_technical_sales.toLocaleString()}円`
-                              : "未入力"}
-                          </p>
-                        </div>
-                        <div className="rounded-lg bg-surface2 p-3">
-                          <p className="text-[10px] text-sub">月平均客数</p>
-                          <p className="mt-1 text-[14px] font-bold text-ink">
-                            {interest.match_profile.avg_monthly_clients != null
-                              ? `${interest.match_profile.avg_monthly_clients}名`
-                              : "未入力"}
-                          </p>
-                        </div>
-                        <div className="rounded-lg bg-surface2 p-3">
-                          <p className="text-[10px] text-sub">指名客数</p>
-                          <p className="mt-1 text-[14px] font-bold text-ink">
-                            {interest.match_profile.avg_monthly_named_clients != null
-                              ? `${interest.match_profile.avg_monthly_named_clients}名`
-                              : "未入力"}
-                          </p>
-                        </div>
-                        <div className="rounded-lg bg-surface2 p-3">
-                          <p className="text-[10px] text-sub">持ち込み見込み</p>
-                          <p className="mt-1 text-[14px] font-bold text-ink">
-                            {interest.match_profile.expected_transfer_clients != null
-                              ? `${interest.match_profile.expected_transfer_clients}名`
-                              : "未入力"}
-                          </p>
-                        </div>
-                      </div>
-                      </>
-                    )}
-                    {interest.match_profile.verification_status === "self_reported" && <p className="mt-3 text-[10.5px] text-sub">現在は本人による自己申告です</p>}
                   </div>
                 )}
 
@@ -488,16 +414,6 @@ export default async function SalonMyPage({ searchParams }: { searchParams?: Pro
 
                 {interest.bio && (
                   <p className="mt-3 text-[12.5px] leading-relaxed text-charcoal">{interest.bio}</p>
-                )}
-                {/* ★0053: 旧・サロン単位の給与オファー提示（create_salary_offer）は停止した。
-                    給与条件の提示は、店舗単位の画面（create_salary_offer_v2）から行う。 */}
-                {interest.match_profile?.wants_performance_offer && interest.match_profile.verification_status === "verified" && (
-                  <Link
-                    href="/salon/company"
-                    className="mt-3 flex w-full items-center justify-center rounded-full border border-line bg-surface px-4 py-3 text-[12px] font-bold text-ink"
-                  >
-                    店舗の画面で給与条件を提示する
-                  </Link>
                 )}
               </article>
             ))}

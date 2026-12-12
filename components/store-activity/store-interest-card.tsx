@@ -1,12 +1,10 @@
 import { salonSideMatchUnavailableMessage } from "@/lib/matching/readiness";
-import { SalonOfferForm } from "@/components/salary-offers/salon-offer-form";
 import { formatExperienceInline } from "@/lib/profile/experience-years";
-import { isSalaryOfferPresentationPaused } from "@/lib/salary-offers/pause";
 import { JOB_CHANGE_INTENT_LABELS } from "@/lib/validation/profile-options";
 import { CAREER_GOAL_LABELS, type CareerGoalCode } from "@/lib/match-profile/options";
 import { INTEREST_KIND_SHORT, normalizeInterestKind, type InterestKind } from "@/lib/interests/kinds";
 import { formatJstDateTime } from "@/lib/store-activity/format";
-import type { StoreReceivedInterest, StoreSalaryOffer } from "@/lib/store-activity/types";
+import type { StoreReceivedInterest } from "@/lib/store-activity/types";
 import type { StoreAgeInfo } from "@/lib/age-disclosure/actions";
 import { AgeRequestControl } from "@/components/age-disclosure/age-request-control";
 import { formatAgeLabel } from "@/lib/profile/birth-date";
@@ -14,11 +12,9 @@ import { formatAgeLabel } from "@/lib/profile/birth-date";
 type Props = {
   storeId: string;
   interest: StoreReceivedInterest;
-  /** この美容師へ、この店舗から出した最新の給与オファー（無ければnull）。 */
-  latestOffer: StoreSalaryOffer | null;
-  /** 新しい採用活動を受け付けていない店舗か（給与オファーの新規作成を止める）。 */
+  /** 新しい採用活動を受け付けていない店舗か（年齢開示の依頼を止める）。 */
   recruitingPaused?: boolean;
-  /** 給与条件の提示・年齢開示依頼ができる権限か（閲覧のみの担当者は false。表示上のヒント。最終防衛はDBの can_manage_store_hiring）。 */
+  /** 年齢開示の依頼ができる権限か（閲覧のみの担当者は false。表示上のヒント。最終防衛はDBの can_manage_store_hiring）。 */
   canManage?: boolean;
   /** 年齢情報（get_store_stylist_age_infos）。無い（未対応・取得失敗）ときは年齢を表示しない。 */
   ageInfo?: StoreAgeInfo | null;
@@ -26,26 +22,15 @@ type Props = {
   kinds?: Array<{ kind: InterestKind; created_at: string }>;
 };
 
-const VERIFICATION_LABELS: Record<string, string> = {
-  self_reported: "自己申告",
-  submitted: "資料提出済み・確認中",
-  needs_review: "数字の確認が必要",
-  verified: "提出資料確認済み",
-  reverification_needed: "実績変更のため再確認が必要",
-  rejected: "資料再提出が必要",
-};
-
 /**
  * 見学・体験入店の希望を送ってくれた美容師のカード（店舗側、store単位）。
  * 表示内容は旧マイページの受信カードと同じ考え方で、店舗単位の相性を加える。
- * 給与オファーのフォームは、DB側(create_salary_offer_v2)の条件と同じ
- * 「実績に基づくオファーを希望」かつ「提出資料の確認済み」の美容師にだけ表示する。
+ * サロンから美容師へ給与条件を直接提示する機能（給与オファー）は廃止した（連絡は運営が仲介する）。
  */
-export function StoreInterestCard({ storeId, interest, latestOffer, recruitingPaused = false, canManage = true, ageInfo = null, kinds }: Props) {
+export function StoreInterestCard({ storeId, interest, recruitingPaused = false, canManage = true, ageInfo = null, kinds }: Props) {
   const ageLabel = ageInfo && ageInfo.age_request_status !== "unavailable" ? formatAgeLabel(ageInfo) : null;
   const mp = interest.match_profile;
   const match = interest.match;
-  const canOffer = !!mp && mp.wants_performance_offer && mp.verification_status === "verified";
 
   return (
     <article className="rounded-xl border border-line bg-surface p-4">
@@ -100,65 +85,6 @@ export function StoreInterestCard({ storeId, interest, latestOffer, recruitingPa
               {mp.secondary_goals.map((goal) => CAREER_GOAL_LABELS[goal as CareerGoalCode] ?? goal).join(" / ")}
             </p>
           )}
-
-          {mp.wants_performance_offer && (
-            <>
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <span
-                  className={`rounded-full px-3 py-1 text-[11px] font-bold ${
-                    mp.verification_status === "verified"
-                      ? "bg-[#37755B]/15 text-[#285B45]"
-                      : mp.verification_status === "needs_review" ||
-                          mp.verification_status === "rejected" ||
-                          mp.verification_status === "reverification_needed"
-                        ? "bg-[#C24545]/10 text-[#8A2E2E]"
-                        : "bg-surface text-sub"
-                  }`}
-                >
-                  {VERIFICATION_LABELS[mp.verification_status] ?? "自己申告"}
-                </span>
-                {mp.evidence_document_count > 0 && (
-                  <span className="text-[10.5px] text-sub">証明資料 {mp.evidence_document_count}件</span>
-                )}
-              </div>
-              {mp.consistency_issues.length > 0 && (
-                <p className="mt-2 rounded-lg bg-[#C24545]/10 px-3 py-2 text-[10.5px] leading-relaxed text-[#8A2E2E]">
-                  入力値に確認が必要な項目があります。資料確認前の条件確定は推奨しません。
-                </p>
-              )}
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <div className="rounded-lg bg-surface p-3">
-                  <p className="text-[10px] text-sub">月平均技術売上</p>
-                  <p className="mt-1 text-[14px] font-bold text-ink">
-                    {mp.avg_monthly_technical_sales != null
-                      ? `${mp.avg_monthly_technical_sales.toLocaleString()}円`
-                      : "未入力"}
-                  </p>
-                </div>
-                <div className="rounded-lg bg-surface p-3">
-                  <p className="text-[10px] text-sub">月平均客数</p>
-                  <p className="mt-1 text-[14px] font-bold text-ink">
-                    {mp.avg_monthly_clients != null ? `${mp.avg_monthly_clients}名` : "未入力"}
-                  </p>
-                </div>
-                <div className="rounded-lg bg-surface p-3">
-                  <p className="text-[10px] text-sub">指名客数</p>
-                  <p className="mt-1 text-[14px] font-bold text-ink">
-                    {mp.avg_monthly_named_clients != null ? `${mp.avg_monthly_named_clients}名` : "未入力"}
-                  </p>
-                </div>
-                <div className="rounded-lg bg-surface p-3">
-                  <p className="text-[10px] text-sub">持ち込み見込み</p>
-                  <p className="mt-1 text-[14px] font-bold text-ink">
-                    {mp.expected_transfer_clients != null ? `${mp.expected_transfer_clients}名` : "未入力"}
-                  </p>
-                </div>
-              </div>
-            </>
-          )}
-          {mp.verification_status === "self_reported" && (
-            <p className="mt-3 text-[10.5px] text-sub">現在は本人による自己申告です</p>
-          )}
         </div>
       )}
 
@@ -176,18 +102,6 @@ export function StoreInterestCard({ storeId, interest, latestOffer, recruitingPa
       )}
 
       {interest.bio && <p className="mt-3 text-[12.5px] leading-relaxed text-charcoal">{interest.bio}</p>}
-
-      {canOffer && !canManage ? (
-        <p className="mt-3 rounded-lg bg-surface2 px-3 py-2 text-[10.5px] leading-relaxed text-sub">
-          閲覧のみの権限のため、給与条件は提示できません。提示が必要な場合は、店長・採用担当・管理者にご依頼ください。
-        </p>
-      ) : canOffer ? (
-        <SalonOfferForm stylistUserId={interest.stylist_user_id} existingOffer={latestOffer} storeId={storeId} recruitingPaused={recruitingPaused} salaryOfferPaused={isSalaryOfferPresentationPaused()} />
-      ) : (
-        <p className="mt-3 rounded-lg bg-surface2 px-3 py-2 text-[10.5px] leading-relaxed text-sub">
-          給与条件の提示は、実績に基づくオファーを希望し、提出資料の確認が完了した美容師に行えます。
-        </p>
-      )}
     </article>
   );
 }

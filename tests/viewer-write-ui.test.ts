@@ -25,9 +25,7 @@ test("閲覧のみ: 実年齢の開示依頼ボタンは押せない", () => {
   const writer = renderToStaticMarkup(createElement(AgeRequestControl, { storeId: S, stylistUserId: "u1", status: "none" as never }));
   assert.doesNotMatch(writer, /閲覧のみの権限/);
 });
-test("静的確認: 条件提示フォーム・店舗プロフィール・ロゴ/写真/リンクの編集は、閲覧のみに出さない", () => {
-  const card = strip("components/store-activity/store-interest-card.tsx");
-  assert.match(card, /canOffer && !canManage \?/);
+test("静的確認: 店舗プロフィール・ロゴ/写真/リンクの編集は、閲覧のみに出さない", () => {
   const profile = strip("app/salon/stores/[storeId]/profile/page.tsx");
   assert.match(profile, /canManageStoreHiringHint\(supabase, user\.id, storeId, store\.organization_id\)/);
   assert.match(profile, /canManage \?\s*\(\s*<div className="mt-6">\s*<SalonStoreProfileForm/);

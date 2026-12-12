@@ -7,7 +7,6 @@ import type {
   PublicSalonStore,
   PublicSalonStoreDetail,
   StoreReceivedInterest,
-  StoreSalaryOffer,
   StoreScout,
   StoreScoutQuota,
 } from "@/lib/store-activity/types";
@@ -74,18 +73,6 @@ export async function getStoreScouts(storeId: string): Promise<StoreScout[] | nu
   return data;
 }
 
-export async function getStoreSalaryOffers(storeId: string): Promise<StoreSalaryOffer[] | null> {
-  const parsed = storeIdSchema.safeParse(storeId);
-  if (!parsed.success) return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("get_store_salary_offers", { p_store_id: parsed.data });
-  if (error || !data) {
-    console.error("[getStoreSalaryOffers] RPC failed", { message: error?.message, code: error?.code, storeId });
-    return null;
-  }
-  return data;
-}
-
 export async function getStoreScoutQuota(storeId: string): Promise<StoreScoutQuota | null> {
   const parsed = storeIdSchema.safeParse(storeId);
   if (!parsed.success) return null;
@@ -101,7 +88,7 @@ export async function getStoreScoutQuota(storeId: string): Promise<StoreScoutQuo
 /**
  * 店舗側の履歴画面で美容師名を表示するための名前表。
  *
- * get_store_scouts / get_store_salary_offers は美容師のIDしか返さないため、
+ * get_store_scouts は美容師のIDしか返さないため、
  * ・この店舗に「見学を希望したい」を送った美容師（get_store_received_interests）
  * ・スカウト対象として公開中の美容師（get_public_stylists_for_scout）
  * の公開名を合わせて名前表にする。どちらにも居ない美容師（公開を停止した等）は
