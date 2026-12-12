@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { adminSignInAction, signInAction } from "@/lib/auth/actions";
@@ -9,6 +9,7 @@ import { SubmitButton } from "@/components/auth/submit-button";
 import { PendingFieldset } from "@/components/auth/pending-fieldset";
 import { FormErrorBanner, FormSuccessBanner } from "@/components/auth/form-messages";
 import { TextField } from "@/components/auth/text-field";
+import { PasswordField } from "@/components/auth/password-field";
 import { TurnstileWidget } from "@/components/security/turnstile-widget";
 
 type Props = {
@@ -63,16 +64,31 @@ export function LoginForm({ mode }: Props) {
   // 非制御な入力をリセットしてしまう仕様のため、メール・パスワードを
   // 制御コンポーネント化し、明示的に管理する。
   //   ・メールアドレス: 失敗理由を問わず常に保持する（再入力させない）。
-  //   ・パスワード: signInActionがSupabase認証自体に失敗した場合
-  //     （state.errorはあるがstate.fieldErrorsが無い＝バリデーションは
-  //     通ったが認証が失敗したケース）のみ空欄へ戻す。
-  //     入力形式エラー（fieldErrorsあり、例: メール形式不正・未入力）の
-  //     場合は、正常に入力済みのパスワードを不要に消さない。
+  //   ・パスワード: サーバーが「メールアドレスまたはパスワードが違う」と判定したとき
+  //     （state.credentialsRejected）だけ空欄へ戻す。CAPTCHA未完了・試行制限・
+  //     入力形式エラーなど、パスワードの誤りと判定していない失敗では消さない。
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  useEffect(() => {
-    if (state.error && !state.fieldErrors) {
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  // 送信結果が変わったときだけ、描画中にパスワード欄を空にする（effect内でのsetStateによる余分な再描画を避ける）。
+  const [handledState, setHandledState] = useState(state);
+  if (handledState !== state) {
+    setHandledState(state);
+    if (state.credentialsRejected) {
       setPassword("");
+    }
+  }
+  // 送信中は入力欄が無効になりフォーカスが外れるため、結果が返ったら直すべき欄へ戻す
+  // （該当の欄が無い失敗は、エラー表示へ移して内容を読めるようにする）。
+  useEffect(() => {
+    if (state.fieldErrors?.email) {
+      emailRef.current?.focus();
+    } else if (state.credentialsRejected || state.fieldErrors?.password) {
+      passwordRef.current?.focus();
+    } else if (state.error) {
+      errorRef.current?.focus();
     }
   }, [state]);
 
@@ -86,7 +102,7 @@ export function LoginForm({ mode }: Props) {
       {resetSuccess && (
         <FormSuccessBanner message="パスワードを更新しました。新しいパスワードでログインしてください。" />
       )}
-      <FormErrorBanner message={state.error} />
+      <FormErrorBanner ref={errorRef} message={state.error} />
 
       <form action={formAction} className="space-y-4">
         <input type="hidden" name="next" value={next} />
@@ -102,16 +118,19 @@ export function LoginForm({ mode }: Props) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               errors={state.fieldErrors?.email}
+              inputRef={emailRef}
+              announceErrors={false}
             />
-            <TextField
+            <PasswordField
               id="password"
               name="password"
               label="パスワード"
-              type="password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               errors={state.fieldErrors?.password}
+              inputRef={passwordRef}
+              announceErrors={false}
             />
           </div>
         </PendingFieldset>

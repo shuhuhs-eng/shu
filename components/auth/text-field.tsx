@@ -19,6 +19,12 @@ type Props = {
    */
   value?: string;
   onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  /** 送信後にこの欄へフォーカスを戻すための参照。 */
+  inputRef?: React.Ref<HTMLInputElement>;
+  /** 入力欄の右端に重ねる要素（パスワードの表示切替ボタンなど）。 */
+  endAdornment?: React.ReactNode;
+  /** false: 欄のエラーを警告として読み上げない（フォーム全体のバナーで通知し、欄へフォーカスを移すフォーム用）。 */
+  announceErrors?: boolean;
 };
 
 /** ラベル・入力欄・フィールドエラーをまとめた共通コンポーネント。 */
@@ -34,6 +40,9 @@ export function TextField({
   onChange,
   placeholder,
   errors,
+  inputRef,
+  endAdornment,
+  announceErrors = true,
 }: Props) {
   const controlledProps = onChange ? { value: value ?? "", onChange } : { defaultValue };
   return (
@@ -41,20 +50,24 @@ export function TextField({
       <label htmlFor={id} className="mb-1.5 block text-[13px] font-medium text-charcoal">
         {label}
       </label>
-      <input
-        id={id}
-        name={name}
-        type={type}
-        autoComplete={autoComplete}
-        required={required}
-        {...controlledProps}
-        placeholder={placeholder}
-        aria-invalid={errors && errors.length > 0 ? true : undefined}
-        aria-describedby={errors && errors.length > 0 ? `${id}-error` : undefined}
-        className="w-full rounded-xl border border-line bg-surface px-4 py-3 text-[15px] text-ink outline-none focus:border-ink"
-      />
+      <div className="relative">
+        <input
+          ref={inputRef}
+          id={id}
+          name={name}
+          type={type}
+          autoComplete={autoComplete}
+          required={required}
+          {...controlledProps}
+          placeholder={placeholder}
+          aria-invalid={errors && errors.length > 0 ? true : undefined}
+          aria-describedby={errors && errors.length > 0 ? `${id}-error` : undefined}
+          className={`w-full rounded-xl border border-line bg-surface px-4 py-3 text-[15px] text-ink outline-none focus:border-ink${endAdornment ? " pr-12" : ""}`}
+        />
+        {endAdornment}
+      </div>
       <div id={`${id}-error`}>
-        <FieldError messages={errors} />
+        <FieldError messages={errors} announce={announceErrors} />
       </div>
     </div>
   );
