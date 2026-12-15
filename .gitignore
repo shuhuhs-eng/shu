@@ -26,3 +26,5 @@ next-env.d.ts
 
 /coverage
 .email-capture/
+# Added by code-review-graph
+.code-review-graph/
