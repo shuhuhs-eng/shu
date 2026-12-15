@@ -28,3 +28,8 @@ next-env.d.ts
 .email-capture/
 # Added by code-review-graph
 .code-review-graph/
+
+# Ruflo のローカル実行状態（セッションログ等）
+.claude-flow/
+.claude/.proven-config-version
+.claude/proven-config.json
