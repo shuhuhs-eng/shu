@@ -414,27 +414,10 @@ export type Database = {
       };
       stylist_match_profiles: {
         Row: {
+          // 0142 で実績オファー・実績の入力・資料確認の列を削除した。
           stylist_user_id: string; primary_goal: string; secondary_goals: string[];
-          career_stage: string; evidence_period_months: number | null;
-          avg_monthly_technical_sales: number | null; avg_monthly_retail_sales: number | null;
-          avg_monthly_clients: number | null; avg_monthly_named_clients: number | null;
-          average_ticket: number | null; repeat_rate: number | null;
-          monthly_working_days: number | null; average_daily_hours: number | null;
-          self_acquired_clients: number | null; expected_transfer_clients: number | null;
-          assistant_usage: string | null; wants_performance_offer: boolean; status: string;
-          verification_status: string; consistency_issues: string[];
+          career_stage: string; status: string;
           created_at: string; updated_at: string;
-        };
-        Insert: Record<string, never>;
-        Update: Record<string, never>;
-        Relationships: [];
-      };
-      stylist_evidence_documents: {
-        Row: {
-          id: string; stylist_user_id: string; document_type: string;
-          storage_path: string; original_file_name: string;
-          review_status: string; review_reason: string | null; review_note: string | null;
-          reviewed_by: string | null; created_at: string; reviewed_at: string | null;
         };
         Insert: Record<string, never>;
         Update: Record<string, never>;
@@ -442,20 +425,6 @@ export type Database = {
       };
       platform_admins: {
         Row: { user_id: string; created_at: string };
-        Insert: Record<string, never>;
-        Update: Record<string, never>;
-        Relationships: [];
-      };
-      stylist_match_verification_snapshots: {
-        // 承認時点の主要4項目のみを保持する変更検知用の記録。
-        // 「4項目すべてを資料が証明した」という意味は持たない
-        // （0022_performance_salary_offers.sqlのコメント参照）。
-        Row: {
-          id: string; stylist_user_id: string; evidence_document_id: string | null;
-          avg_monthly_technical_sales: number | null; avg_monthly_clients: number | null;
-          avg_monthly_named_clients: number | null; average_ticket: number | null;
-          verified_by: string | null; verified_at: string; created_at: string;
-        };
         Insert: Record<string, never>;
         Update: Record<string, never>;
         Relationships: [];
@@ -470,21 +439,6 @@ export type Database = {
           is_read: boolean; created_at: string; read_at: string | null;
           // 0038で追加。通知の遷移先（アプリ内の相対パス）。nullなら従来どおりtypeごとの固定遷移先。
           link_path: string | null;
-        };
-        Insert: Record<string, never>;
-        Update: Record<string, never>;
-        Relationships: [];
-      };
-      salary_offers: {
-        Row: {
-          id: string; salon_user_id: string; stylist_user_id: string;
-          monthly_guarantee: number; performance_addition: number;
-          performance_condition: string | null; guarantee_months: number;
-          salon_message: string | null; status: string; response_reason: string | null;
-          response_note: string | null; responded_at: string | null;
-          created_at: string; updated_at: string;
-          // 0032で追加。旧create_salary_offer経由の行ではstore_idがnullのことがある。
-          store_id: string | null; created_by_user_id: string | null;
         };
         Insert: Record<string, never>;
         Update: Record<string, never>;
@@ -896,76 +850,15 @@ export type Database = {
           bio: string | null;
           match_profile: {
             primary_goal: string; secondary_goals: string[]; career_stage: string;
-            wants_performance_offer: boolean;
-            evidence_period_months: number | null; avg_monthly_technical_sales: number | null;
-            avg_monthly_retail_sales: number | null; avg_monthly_clients: number | null;
-            avg_monthly_named_clients: number | null; average_ticket: number | null;
-            repeat_rate: number | null; monthly_working_days: number | null;
-            average_daily_hours: number | null; self_acquired_clients: number | null;
-            expected_transfer_clients: number | null; assistant_usage: string | null;
-            verification_status: string; consistency_issues: string[];
-            evidence_document_count: number;
           } | null;
         }>;
       };
-      register_stylist_evidence_document: {
-        Args: { p_document_type: string; p_storage_path: string; p_original_file_name: string };
-        Returns: Database["public"]["Tables"]["stylist_evidence_documents"]["Row"];
-      };
-      delete_stylist_evidence_document: {
-        Args: { p_document_id: string };
-        Returns: string;
-      };
       is_platform_admin: { Args: Record<string, never>; Returns: boolean };
-      get_admin_evidence_queue: {
-        Args: Record<string, never>;
-        Returns: Array<{
-          id: string; stylist_user_id: string; public_name: string | null;
-          document_type: string; storage_path: string; original_file_name: string;
-          review_status: string; review_reason: string | null; review_note: string | null;
-          created_at: string; reviewed_at: string | null;
-          declared_metrics: {
-            evidence_period_months: number | null; avg_monthly_technical_sales: number | null;
-            avg_monthly_clients: number | null; avg_monthly_named_clients: number | null;
-            average_ticket: number | null; expected_transfer_clients: number | null;
-          };
-        }>;
-      };
-      review_stylist_evidence_document: {
-        Args: { p_document_id: string; p_decision: string; p_reason: string; p_note: string | null };
-        Returns: boolean;
-      };
-      save_stylist_match_profile: {
-        Args: {
-          p_primary_goal: string; p_secondary_goals: string[]; p_career_stage: string;
-          p_evidence_period_months: number | null; p_avg_monthly_technical_sales: number | null;
-          p_avg_monthly_retail_sales: number | null; p_avg_monthly_clients: number | null;
-          p_avg_monthly_named_clients: number | null; p_average_ticket: number | null;
-          p_repeat_rate: number | null; p_monthly_working_days: number | null;
-          p_average_daily_hours: number | null; p_self_acquired_clients: number | null;
-          p_expected_transfer_clients: number | null; p_assistant_usage: string | null;
-        };
+      save_stylist_match_profile_v3: {
+        // 0142で追加。実績オファーの廃止に伴い、変えたいこと・キャリア段階だけを保存する
+        // （v2 は旧版アプリとの互換のためDBに残すが、アプリからは呼ばない）。
+        Args: { p_primary_goal: string; p_secondary_goals: string[]; p_career_stage: string };
         Returns: Database["public"]["Tables"]["stylist_match_profiles"]["Row"];
-      };
-      save_stylist_match_profile_v2: {
-        Args: {
-          p_primary_goal: string; p_secondary_goals: string[]; p_career_stage: string;
-          p_wants_performance_offer: boolean;
-          p_evidence_period_months: number | null; p_avg_monthly_technical_sales: number | null;
-          p_avg_monthly_retail_sales: number | null; p_avg_monthly_clients: number | null;
-          p_avg_monthly_named_clients: number | null; p_average_ticket: number | null;
-          p_repeat_rate: number | null; p_monthly_working_days: number | null;
-          p_average_daily_hours: number | null; p_self_acquired_clients: number | null;
-          p_expected_transfer_clients: number | null; p_assistant_usage: string | null;
-        };
-        Returns: Database["public"]["Tables"]["stylist_match_profiles"]["Row"];
-      };
-      create_salary_offer: {
-        Args: {
-          p_stylist_user_id: string; p_monthly_guarantee: number; p_performance_addition: number;
-          p_guarantee_months: number; p_performance_condition: string | null; p_salon_message: string | null;
-        };
-        Returns: Database["public"]["Tables"]["salary_offers"]["Row"];
       };
       get_stylist_public_extended_enabled: {
         // 0070（草案・未適用）。サロン向け公開プロフィールの追加表示が有効かを返す（本人プレビュー用）。
@@ -1014,16 +907,6 @@ export type Database = {
           age?: number;
           age_request_status: AgeRequestStatus;
         }>;
-      };
-      create_salary_offer_v2: {
-        // 0035で追加。store単位給与オファー作成。アクセス権はis_store_accessible(p_store_id)、
-        // Interest確認はstore_id単位。evidence/verification条件は旧create_salary_offerと同一。
-        Args: {
-          p_store_id: string; p_stylist_user_id: string; p_monthly_guarantee: number;
-          p_performance_addition: number; p_guarantee_months: number;
-          p_performance_condition: string | null; p_salon_message: string | null;
-        };
-        Returns: Database["public"]["Tables"]["salary_offers"]["Row"];
       };
       set_store_interest: {
         // 0035で追加。store単位「話を聞いてみたい」の送信・取消。salon_user_idは渡さない。
@@ -1082,15 +965,6 @@ export type Database = {
           match: Database["public"]["Functions"]["calculate_store_stylist_match"]["Returns"];
           match_profile: {
             primary_goal: string; secondary_goals: string[]; career_stage: string;
-            wants_performance_offer: boolean;
-            evidence_period_months: number | null; avg_monthly_technical_sales: number | null;
-            avg_monthly_retail_sales: number | null; avg_monthly_clients: number | null;
-            avg_monthly_named_clients: number | null; average_ticket: number | null;
-            repeat_rate: number | null; monthly_working_days: number | null;
-            average_daily_hours: number | null; self_acquired_clients: number | null;
-            expected_transfer_clients: number | null; assistant_usage: string | null;
-            verification_status: string; consistency_issues: string[];
-            evidence_document_count: number;
           } | null;
         }>;
       };
@@ -1103,20 +977,6 @@ export type Database = {
           matching_score: number | null; read_status: string; response_status: string;
           response_message: string | null; sent_at: string; read_at: string | null;
           responded_at: string | null; created_at: string;
-        }>;
-      };
-      get_store_salary_offers: {
-        // 0036で追加。store単位Salary Offer履歴（同一storeにアクセスできる全staff分）。
-        Args: { p_store_id: string };
-        Returns: Array<{
-          id: string; store_id: string | null; created_by_user_id: string | null;
-          stylist_user_id: string; monthly_guarantee: number; performance_addition: number;
-          guarantee_months: number; performance_condition: string | null;
-          salon_message: string | null; status: string; response_reason: string | null;
-          response_note: string | null; responded_at: string | null;
-          created_at: string; updated_at: string;
-          /** 0135: サロンの自由記入文の運営確認（none/pending/approved/rejected）。0135適用前のRPCには無い。 */
-          message_review_status?: string;
         }>;
       };
       add_hiring_candidate: {
@@ -1434,10 +1294,6 @@ export type Database = {
           monthly_free_limit: number; additional_credits: number;
           used_this_month: number; remaining: number;
         };
-      };
-      respond_salary_offer: {
-        Args: { p_offer_id: string; p_response: string; p_reason: string | null; p_note: string | null };
-        Returns: Database["public"]["Tables"]["salary_offers"]["Row"];
       };
       get_public_stylists_for_scout: {
         // 0025で追加。引数なし（呼び出しサロン自身はRPC内部でauth.uid()から

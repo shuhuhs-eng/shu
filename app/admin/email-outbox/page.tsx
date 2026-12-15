@@ -30,8 +30,7 @@ const BASIS_LABEL: Record<string, string> = {
 };
 const TYPE_LABEL: Record<string, string> = {
   stylist_interest_received: "見学・体験入店の希望", scout_received: "スカウト", scout_responded: "スカウトへの返信", message_received: "運営との連絡",
-  salary_offer_received: "条件の提示", salary_offer_revised: "条件の再提示", salary_offer_accepted: "条件の承諾", salary_offer_revision_requested: "条件の相談", salary_offer_declined: "条件の辞退",
-  evidence_verified: "実績の確認", evidence_rejected: "実績の確認", interview_action_required: "面接の要対応", age_disclosure_requested: "年齢開示の依頼", age_disclosure_approved: "年齢開示の承認",
+  interview_action_required: "面接の要対応", age_disclosure_requested: "年齢開示の依頼", age_disclosure_approved: "年齢開示の承認",
   hiring_interview_scheduled: "面接の予定", hiring_interview_rescheduled: "面接の変更", hiring_status_updated: "進捗", hiring_offered: "進捗", hiring_hired: "採用", hiring_declined_by_stylist: "辞退",
 };
 const DAY_MS = 24 * 60 * 60 * 1000;

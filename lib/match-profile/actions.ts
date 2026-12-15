@@ -24,25 +24,10 @@ export async function saveStylistMatchProfile(input: Input): Promise<SaveMatchPr
   if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "入力内容をご確認ください。" };
   const v = parsed.data;
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("save_stylist_match_profile_v2", {
+  const { data, error } = await supabase.rpc("save_stylist_match_profile_v3", {
     p_primary_goal: v.primaryGoal,
     p_secondary_goals: v.secondaryGoals,
     p_career_stage: v.careerStage,
-    // ★実績に基づく給与オファー（実績の入力・資料確認）は廃止した。以下はDBの関数（save_stylist_match_profile_v2）が
-    // まだ受け取る引数のため、常に「希望しない・未入力」を送る。DB側の整理（docs/0142-remove-salary-offers）で引数ごと消す。
-    p_wants_performance_offer: false,
-    p_evidence_period_months: null,
-    p_avg_monthly_technical_sales: null,
-    p_avg_monthly_retail_sales: null,
-    p_avg_monthly_clients: null,
-    p_avg_monthly_named_clients: null,
-    p_average_ticket: null,
-    p_repeat_rate: null,
-    p_monthly_working_days: null,
-    p_average_daily_hours: null,
-    p_self_acquired_clients: null,
-    p_expected_transfer_clients: null,
-    p_assistant_usage: null,
   });
   if (error || !data) {
     console.error("[saveStylistMatchProfile] RPC failed", { message: error?.message, code: error?.code });

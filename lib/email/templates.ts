@@ -10,8 +10,8 @@ export const NOTICE_KEYS = [
   "scout_received", "scout_reply_visit", "scout_reply_trial", "scout_reply_interview", "scout_reply_other",
   "hiring_interview", "hiring_interview_changed", "hiring_update",
   "message_received", "message_reply_received",
-  "offer_update", "evidence_update", "age_disclosure_update", "action_required",
-  "ops_visit_request", "ops_offer", "report_request", "ops_report",
+  "age_disclosure_update", "action_required",
+  "ops_visit_request", "report_request", "ops_report",
 ] as const;
 export type NoticeKey = (typeof NOTICE_KEYS)[number];
 
@@ -34,14 +34,10 @@ const NOTICE: Record<NoticeKey, Body> = {
   // 運営との連絡（既存のメッセージ機能）。件名・本文の中身は載せない。
   message_received: { subject: "【Beauty Reach】画面に連絡があります", lines: ["ビューティーリーチエージェントから連絡が届いています。", "内容の確認と返信は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
   message_reply_received: { subject: "【Beauty Reach】画面に返信があります", lines: ["連絡への返信が届いています。", "内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
-  // 条件・実績・年齢開示に関わるものは、種類も中身も書かず「連絡がある」ことだけ伝える。
-  offer_update: { subject: "【Beauty Reach】画面に連絡があります", lines: ["Beauty Reach の画面に連絡があります。", "内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
-  evidence_update: { subject: "【Beauty Reach】画面に連絡があります", lines: ["Beauty Reach の画面に連絡があります。", "内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
+  // 年齢開示に関わるものは、種類も中身も書かず「連絡がある」ことだけ伝える。
   age_disclosure_update: { subject: "【Beauty Reach】画面に連絡があります", lines: ["Beauty Reach の画面に連絡があります。", "内容の確認は、ログイン後の画面から行えます。"], cta: "画面で確認する" },
   // 運営向け（0135）: 見学・体験入店・面接の希望が届いた。個人名・店舗名・種類は書かない。
   ops_visit_request: { subject: "【Beauty Reach】【運営】新しい希望が届いています", lines: ["見学・体験入店・面接の新しい希望が届いています。", "内容の確認とサロンへの連絡は、運営画面の受付一覧から行えます。"], cta: "受付一覧を開く" },
-  // オファー送信（0136）: 運営向け。金額・自由記入文・店舗名は書かない。
-  ops_offer: { subject: "【Beauty Reach】【運営】オファーが送信されました", lines: ["サロンから美容師へオファーが送信されました。自由記入文がある場合は確認待ちに入っています。", "内容の確認は、運営画面のオファー文面の確認から行えます。"], cta: "確認待ちを開く" },
   // 実施確認（0137）: 美容師・サロンへの確認依頼（定型・個人名なし）／運営への一致・不一致の通知。
   report_request: { subject: "【Beauty Reach】実施結果のご確認をお願いします", lines: ["予定日時が過ぎた案件などについて、ご確認のお願いがあります。", "ログイン後のマイページから、実施結果などをお知らせください。日程の調整・ご連絡は引き続き運営を通じて行います。"], cta: "マイページで回答する" },
   ops_report: { subject: "【Beauty Reach】【運営】実施確認の回答が届いています", lines: ["美容師とサロンの実施確認の回答が一致、または一致していない案件があります。", "内容の確認と最終確認は、運営画面の実施確認から行えます。"], cta: "実施確認を開く" },

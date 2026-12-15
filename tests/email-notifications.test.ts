@@ -44,8 +44,8 @@ test("取消の訂正連絡: 直接希望のみ。希望が取り消されたこ
   assert.ok(!isNoticeKey("cancel_interest_visit"));
 });
 
-test("連絡・条件・実績・年齢開示・面接の要対応: 種類も中身も書かず「画面に連絡がある」ことだけを伝える", () => {
-  for (const k of ["message_received", "message_reply_received", "offer_update", "evidence_update", "age_disclosure_update", "action_required"]) {
+test("連絡・年齢開示・面接の要対応: 種類も中身も書かず「画面に連絡がある」ことだけを伝える", () => {
+  for (const k of ["message_received", "message_reply_received", "age_disclosure_update", "action_required"]) {
     const m = renderMail(k, LINK)!;
     assert.ok(m.subject.includes("画面に") && m.text.includes("画面"), k);
     for (const w of ["オファー", "条件", "年齢", "実績", "承諾", "辞退", "却下", "差し戻し"]) assert.ok(!m.subject.includes(w) && !m.text.includes(w), `${k} に「${w}」が無い`);
