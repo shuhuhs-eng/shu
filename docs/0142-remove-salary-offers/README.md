@@ -19,6 +19,10 @@
 | `0142_postcheck.sql` | 適用後の確認（読み取りのみ） |
 | `0142_before_functions.sql` | 適用前の関数の定義（本番の事前確認結果をそのまま保存した、戻すときの資料） |
 
+## 状況
+
+2026-12 に本番へ適用済みです。postcheck はすべて true で、v2 も削除済みです。
+
 ## 事前確認の結果（本番）
 
 - 給与オファー・実績資料・照合記録のテーブルは、すべて 0 件でした。
@@ -51,7 +55,7 @@
    Storage の行は、ダッシュボードでバケットを消すまでは false のままです。
 5. **アプリの次のコミット（マッチ条件の保存を `save_stylist_match_profile_v3` に切り替えたもの）をデプロイする。**
    このコミットは v3 を呼ぶので、必ず 3・4 のあとにデプロイします。
-6. （後日）新しいアプリに切り替わったら、旧版との互換のためだけに残した関数を削除します。
+6. 新しいアプリに切り替わったら、旧版との互換のためだけに残した関数を削除します（**2026-12 実施済み**）。
 
    ```sql
    drop function public.save_stylist_match_profile_v2(text, text[], text, boolean, integer, integer, integer, integer, integer, integer, integer, integer, numeric, integer, integer, text);
