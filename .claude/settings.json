@@ -32,7 +32,8 @@
     "task-observer@one-skill-to-rule-them-all": true,
     "ruflo-core@ruflo": true,
     "ruflo-console@ruflo": true,
-    "ruflo-mods@ruflo": true
+    "ruflo-mods@ruflo": true,
+    "codex@openai-codex": true
   },
   "extraKnownMarketplaces": {
     "ecc": {
@@ -57,6 +58,12 @@
       "source": {
         "source": "github",
         "repo": "ruvnet/ruflo"
+      }
+    },
+    "openai-codex": {
+      "source": {
+        "source": "github",
+        "repo": "openai/codex-plugin-cc"
       }
     }
   }
