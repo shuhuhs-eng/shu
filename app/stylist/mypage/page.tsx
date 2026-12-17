@@ -388,14 +388,20 @@ export default async function StylistMyPage({ searchParams }: { searchParams?: P
       )}
 
       {sections.showExperienced && isNewgradResult && coreTypeCode && latest ? (
-        <details className="mt-4 rounded-2xl border border-line bg-surface p-4">
-          <summary className="cursor-pointer font-semibold text-ink">新卒向けの診断結果を読む</summary>
+        <>
+          {/* ★キャラクター表示（NewgradResult）は折りたたみの外へ。AI解説は折りたたみに残す。 */}
           <NewgradResult coreTypeCode={coreTypeCode} />
-          <AiNarrativeBlocks aiByType={aiByType} isGenerating={latest.ai_status === "PENDING" || latest.ai_status === "GENERATING"} />
-        </details>
+          <details className="mt-4 rounded-2xl border border-line bg-surface p-4">
+            <summary className="cursor-pointer font-semibold text-ink">新卒向けの診断結果を読む</summary>
+            <AiNarrativeBlocks aiByType={aiByType} isGenerating={latest.ai_status === "PENDING" || latest.ai_status === "GENERATING"} />
+          </details>
+        </>
       ) : sections.showExperienced && (showNewStylistDesign && coreTypeCode && traitScores && latest ? (
         <>
           <div className="mt-2 space-y-4">
+            {/* ★キャラクター表示（CoreTypeHeader）は折りたたみから出し、レーダーチャートの上へ。 */}
+            <CoreTypeHeader coreTypeCode={coreTypeCode} />
+
             <section className="rounded-2xl border border-line bg-surface p-6">
               <p className="eyebrow mb-3">6つの才能のバランス</p>
               <TraitRadar scores={traitScores} accent={CORE_TYPE_CONTENT[coreTypeCode].primaryColor} />
@@ -404,7 +410,6 @@ export default async function StylistMyPage({ searchParams }: { searchParams?: P
             <details className="rounded-2xl border border-line bg-surface p-4">
               <summary className="cursor-pointer font-semibold text-ink">診断結果の続きを読む</summary>
               <div className="mt-4 space-y-4">
-                <CoreTypeHeader coreTypeCode={coreTypeCode} />
                 {experienceProfile && <MarketValueCard profile={experienceProfile} salaryBand={latest.salary_band} />}
 
                 <AiNarrativeBlocks
